@@ -1,5 +1,6 @@
 local Iso=require("src.iso")
 local Definitions=require("data.buildings")
+local Art=require("src.art")
 local V={}
 local g=love.graphics
 local function tile(x,y)
@@ -20,6 +21,13 @@ function V.floor(o)
 end
 function V.entity(o)
  local x,y=Iso.project(o.x+.5,o.y+.5)
+ -- Pack walls are cell-centred, while our collision walls lie on edges.
+ -- Keep precise original wall geometry rather than misaligning the hitbox.
+ if o.kind=="chest" and Art.draw("chest",x,y+Iso.h/2) then return end
+ if o.kind=="bench" then
+  local image=Art.images.bench
+  if image and Art.draw("bench",x,y+Iso.h/2,image.scale*.65) then return end
+ end
  if o.kind=="wall" or o.kind=="door" then
   local a,b=Iso.project(o.x,o.y)
   local c,d=Iso.project(o.x+(o.rotation==0 and 1 or 0),o.y+(o.rotation==1 and 1 or 0))

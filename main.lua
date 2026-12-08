@@ -1,3 +1,4 @@
+local Art=require("src.art")
 local World=require("src.world")
 local Player=require("src.player")
 local Renderer=require("src.renderer")
@@ -22,7 +23,8 @@ local function restart()
  message,timer="",0
 end
 function love.load()
- love.graphics.setBackgroundColor(.09,.12,.10)
+ love.graphics.setBackgroundColor(.12,.16,.11)
+ Renderer.init()
  restart()
 end
 local function cursor(x,y)
@@ -92,6 +94,10 @@ function love.mousepressed(x,y,button)
   else _,msg=world.buildings:place(mode.kind,mode.x,mode.y,mode.rotation,player,world) end
   notify(msg)
  end
+end
+function love.filedropped(file)
+ local _,msg=Art.import(file)
+ notify(msg)
 end
 function love.wheelmoved(_,y)
  if not UI.open then zoom=math.max(.6,math.min(1.8,zoom+y*.1)); if mode then cursor(love.mouse.getPosition()) end end

@@ -1,10 +1,11 @@
 local Items=require("data.items")
 local Recipes=require("data.recipes")
+local Art=require("src.art")
 local U={open=false,chest=nil,station=nil}
 local g=love.graphics
 local function panel(x,y,w,h)
- g.setColor(.055,.075,.07,.96) g.rectangle("fill",x,y,w,h,8)
- g.setColor(.26,.33,.29) g.rectangle("line",x,y,w,h,8)
+ g.setColor(.10,.12,.105,.96) g.rectangle("fill",x,y,w,h,8)
+ g.setColor(.37,.38,.29) g.rectangle("line",x,y,w,h,8)
 end
 local function label(s,x,y)
  g.setColor(.92,.95,.91) g.print(s,x,y)
@@ -24,10 +25,11 @@ function U.draw(player,world,prompt)
  bar("Vida",player.survival.health,29,25,{.77,.27,.30})
  bar("Fome",player.survival.hunger,29,59,{.78,.61,.26})
  bar("Sede",player.survival.thirst,29,93,{.24,.57,.79})
- panel(w-230,16,214,76)
- label("LAST COLONY  v0.0.4",w-217,27)
+ panel(w-230,16,214,96)
+ label("LAST COLONY  v0.0.5",w-217,27)
  label("Mochila: "..player.inventory:used().."/"..player.inventory.capacity,w-217,49)
  label("I / Tab: inventario",w-217,68)
+ label(Art.ready and "Arte HD: ativa" or "Arraste WildCamp_FREE.zip",w-217,87)
  panel(16,h-54,w-32,38)
  g.setColor(1,1,1) g.printf(prompt,24,h-43,w-48,"center")
  if U.open and player.survival:alive() then
@@ -41,12 +43,12 @@ function U.draw(player,world,prompt)
    local a=x+18+((i-1)%4)*76
    local b=y+48+math.floor((i-1)/4)*76
    local s=player.inventory.slots[i]
-   g.setColor(.13,.18,.16) g.rectangle("fill",a,b,70,70,5)
+   g.setColor(.17,.19,.15) g.rectangle("fill",a,b,70,70,5)
    g.setColor(s and s.id==player.equipped and {.83,.69,.32} or {.25,.31,.27})
    g.rectangle("line",a,b,70,70,5)
    if s then
     local item=Items[s.id]
-    g.setColor(item.color) g.rectangle("fill",a+22,b+7,26,24,4)
+    if not Art.icon(s.id,a+15,b+3,40,33) then g.setColor(item.color) g.rectangle("fill",a+22,b+7,26,24,4) end
     g.setColor(1,1,1) g.printf(item.name,a+2,b+34,66,"center")
     g.printf(tostring(s.n),a+3,b+51,64,"right")
    end
@@ -59,7 +61,7 @@ function U.draw(player,world,prompt)
     g.setColor(.13,.18,.16) g.rectangle("fill",a,b,70,70,5)
     g.setColor(.25,.31,.27) g.rectangle("line",a,b,70,70,5)
     if s then
-     g.setColor(Items[s.id].color) g.rectangle("fill",a+22,b+7,26,24,4)
+     if not Art.icon(s.id,a+15,b+3,40,33) then g.setColor(Items[s.id].color) g.rectangle("fill",a+22,b+7,26,24,4) end
      g.setColor(1,1,1) g.printf(Items[s.id].name,a+2,b+34,66,"center")
      g.printf(tostring(s.n),a+3,b+51,64,"right")
     end
@@ -120,7 +122,7 @@ function U.click(player,mx,my)
   return
  end
  for i,r in ipairs(Recipes) do
-  local a,b=x+350,y+48+(i-1)*70
+  local a,b=x+350,y+48+(i-1)*58
   if (not r.station or r.station==U.station) and mx>=a and mx<a+298 and my>=b and my<b+54 then
    local _,msg=player.inventory:craft(r)
    return msg
