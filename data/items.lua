@@ -6,5 +6,6 @@ return {
  water={name="Agua",stack=10,color={.29,.62,.82},drink=28},
  axe={name="Machado",stack=1,color={.74,.75,.78},tool="wood"},
  pickaxe={name="Picareta",stack=1,color={.72,.68,.52},tool="stone"},
+ plank={name="Tabua",stack=20,color={.72,.50,.30}},
  bandage={name="Bandagem",stack=5,color={.91,.89,.76},heal=25}
 }

@@ -1,6 +1,6 @@
 local Items=require("data.items")
 local Recipes=require("data.recipes")
-local U={open=false}
+local U={open=false,chest=nil,station=nil}
 local g=love.graphics
 local function panel(x,y,w,h)
  g.setColor(.055,.075,.07,.96) g.rectangle("fill",x,y,w,h,8)
@@ -25,7 +25,7 @@ function U.draw(player,world,prompt)
  bar("Fome",player.survival.hunger,29,59,{.78,.61,.26})
  bar("Sede",player.survival.thirst,29,93,{.24,.57,.79})
  panel(w-230,16,214,76)
- label("LAST COLONY  v0.0.2",w-217,27)
+ label("LAST COLONY  v0.0.3",w-217,27)
  label("Mochila: "..player.inventory:used().."/"..player.inventory.capacity,w-217,49)
  label("I / Tab: inventario",w-217,68)
  panel(16,h-54,w-32,38)
@@ -35,7 +35,7 @@ function U.draw(player,world,prompt)
   local x,y=layout()
   panel(x,y,668,408)
   label("MOCHILA",x+18,y+15)
-  label("FABRICACAO",x+350,y+15)
+  label(U.chest and "BAU" or (U.station and "BANCADA" or "FABRICACAO"),x+350,y+15)
   label("I / Esc: fechar",x+535,y+15)
   for i=1,player.inventory.capacity do
    local a=x+18+((i-1)%4)*76
@@ -51,8 +51,23 @@ function U.draw(player,world,prompt)
     g.printf(tostring(s.n),a+3,b+51,64,"right")
    end
   end
+  if U.chest then
+   for i=1,U.chest.inventory.capacity do
+    local a=x+350+((i-1)%4)*76
+    local b=y+48+math.floor((i-1)/4)*76
+    local s=U.chest.inventory.slots[i]
+    g.setColor(.13,.18,.16) g.rectangle("fill",a,b,70,70,5)
+    g.setColor(.25,.31,.27) g.rectangle("line",a,b,70,70,5)
+    if s then
+     g.setColor(Items[s.id].color) g.rectangle("fill",a+22,b+7,26,24,4)
+     g.setColor(1,1,1) g.printf(Items[s.id].name,a+2,b+34,66,"center")
+     g.printf(tostring(s.n),a+3,b+51,64,"right")
+    end
+   end
+  else
   for i,r in ipairs(Recipes) do
-   local a,b=x+350,y+48+(i-1)*88
+   if not r.station or r.station==U.station then
+   local a,b=x+350,y+48+(i-1)*70
    local enough=true
    local parts={}
    for id,n in pairs(r.needs) do
@@ -62,13 +77,15 @@ function U.draw(player,world,prompt)
    end
    table.sort(parts)
    g.setColor(enough and {.19,.32,.23} or {.15,.18,.17})
-   g.rectangle("fill",a,b,298,76,5)
+   g.rectangle("fill",a,b,298,64,5)
    label(Items[r.id].name,a+10,b+8)
    label(table.concat(parts,"  "),a+10,b+29)
-   label(enough and "Clique para fabricar" or "Faltam materiais",a+10,b+50)
+   label(enough and "Clique para fabricar" or "Faltam materiais",a+10,b+46)
   end
-  label("Clique em um item para usar ou equipar.",x+18,y+366)
-  label("Equipado: "..(player.equipped and Items[player.equipped].name or "Nada"),x+350,y+335)
+  end
+  end
+  label(U.chest and "Clique para transferir a pilha." or "Clique em um item para usar ou equipar.",x+18,y+366)
+  label("Equipado: "..(player.equipped and Items[player.equipped].name or "Nada"),x+350,y+345)
  end
  if not player.survival:alive() then
   g.setColor(0,0,0,.75) g.rectangle("fill",0,0,w,h)
@@ -81,14 +98,42 @@ function U.click(player,mx,my)
  for i=1,player.inventory.capacity do
   local a=x+18+((i-1)%4)*76
   local b=y+48+math.floor((i-1)/4)*76
-  if mx>=a and mx<a+70 and my>=b and my<b+70 then return player:useSlot(i) end
+  if mx>=a and mx<a+70 and my>=b and my<b+70 then
+   if U.chest then
+    local _,msg=player.inventory:transferSlot(i,U.chest.inventory)
+    if player.equipped and player.inventory:count(player.equipped)==0 then player.equipped=nil end
+    return msg
+   end
+   return player:useSlot(i)
+  end
+ end
+ if U.chest then
+  for i=1,U.chest.inventory.capacity do
+   local a=x+350+((i-1)%4)*76
+   local b=y+48+math.floor((i-1)/4)*76
+   if mx>=a and mx<a+70 and my>=b and my<b+70 then
+    local _,msg=U.chest.inventory:transferSlot(i,player.inventory)
+    return msg
+   end
+  end
+  return
  end
  for i,r in ipairs(Recipes) do
-  local a,b=x+350,y+48+(i-1)*88
-  if mx>=a and mx<a+298 and my>=b and my<b+76 then
+  local a,b=x+350,y+48+(i-1)*70
+  if (not r.station or r.station==U.station) and mx>=a and mx<a+298 and my>=b and my<b+64 then
    local _,msg=player.inventory:craft(r)
    return msg
   end
  end
+end
+function U.close()
+ U.open=false
+ U.chest=nil
+ U.station=nil
+end
+function U.show(chest,station)
+ U.open=true
+ U.chest=chest
+ U.station=station
 end
 return U

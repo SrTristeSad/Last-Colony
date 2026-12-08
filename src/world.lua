@@ -1,7 +1,9 @@
+local Building=require("src.building")
 local W={}
 W.__index=W
 function W.new()
  local self=setmetatable({size=30,objects={}},W)
+ self.buildings=Building.new(self.size)
  local rng=love.math.newRandomGenerator(42)
  for y=1,28 do
   for x=1,28 do
@@ -24,7 +26,7 @@ function W:blocked(x,y,r)
  for _,o in ipairs(self.objects) do
   if o.amount>0 and (o.kind=="wood" or o.kind=="stone") and (x-o.x)^2+(y-o.y)^2<(r+.32)^2 then return true end
  end
- return false
+ return self.buildings:blocked(x,y,r)
 end
 function W:nearest(x,y)
  local best,d=nil,1.45^2

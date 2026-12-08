@@ -1,4 +1,4 @@
-# Last Colony — v0.0.2
+# Last Colony — v0.0.3
 
 Protótipo independente de sobrevivência e gerenciamento isométrico, em Lua e LÖVE 11.x. Código original; sem recursos de terceiros.
 
@@ -10,6 +10,8 @@ Instale LÖVE 11.x (https://love2d.org/), clone o repositório e execute `love .
 - E: coletar recurso próximo.
 - I/Tab: abrir ou fechar mochila e fabricação.
 - Clique: consumir item, equipar ferramenta ou fabricar receita.
+- B: modo de construção; 1–5: piso, parede, porta, baú e bancada; 6: desmontar; R: girar borda; clique: confirmar.
+- F: interagir com porta, baú ou bancada próximos. Clique nas pilhas para transferir entre baú e mochila.
 - Rodinha: zoom.
 - Esc: fechar inventário ou sair.
 - R: reiniciar após morrer.
@@ -24,4 +26,6 @@ Mapa isométrico, câmera, colisões, profundidade, coleta, 16 slots com pilhas,
 
 Execute `lua tests/test_core.lua` na raiz para testar a lógica básica.
 
-Construção, combate, salvamento, arte final e Android ficam para etapas posteriores. Coordenadas lógicas do mundo são independentes da projeção visual.
+Construção por células: pisos, paredes/portas nas bordas em duas orientações, baús de 12 slots e bancadas com receita de tábuas. Exige piso, distância e materiais; desmontar devolve metade dos custos (arredondada para baixo), e baús devem estar vazios. Execute também `lua tests/test_building.lua`.
+
+Combate, salvamento, arte final e Android ficam para etapas posteriores. Coordenadas lógicas do mundo são independentes da projeção visual.

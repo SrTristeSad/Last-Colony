@@ -3,9 +3,12 @@ local Player=require("src.player")
 local Renderer=require("src.renderer")
 local UI=require("src.ui")
 local Items=require("data.items")
-local world,player
+local BuildView=require("src.build_view")
+local Definitions=require("data.buildings")
+local world,player,mode
 local zoom=1
 local message,timer="",0
+local choices={"floor","wall","door","chest","bench","demolish"}
 local function notify(msg)
  if msg then message,timer=msg,2.5 end
 end
@@ -13,34 +16,75 @@ local function restart()
  world=World.new()
  player=Player.new()
  zoom=1
- UI.open=false
+ UI.close()
+ mode=nil
  message,timer="",0
 end
 function love.load()
  love.graphics.setBackgroundColor(.09,.12,.10)
  restart()
 end
+local function cursor(x,y)
+ mode.x,mode.y=BuildView.cursor(player,zoom,x,y)
+end
 function love.update(dt)
  player:update(math.min(dt,.05),world,UI.open)
  timer=math.max(0,timer-dt)
+ if not player.survival:alive() then UI.close(); mode=nil end
+ if mode then cursor(love.mouse.getPosition()) end
 end
 function love.draw()
- Renderer.draw(world,player,zoom)
+ Renderer.draw(world,player,zoom,mode)
  local o=world:nearest(player.x,player.y)
- local prompt=o and ("E: coletar "..Items[o.kind].name) or "WASD / setas: mover"
+ local structure=world.buildings:nearest(player.x,player.y)
+ local prompt=o and ("E: coletar "..Items[o.kind].name) or "WASD: mover | B: construir"
+ if structure then prompt=prompt.." | F: "..Definitions[structure.kind].name end
+ if mode then
+  if mode.kind=="demolish" then prompt="Desmontar estrutura | metade dos materiais (arredondado para baixo)"
+  else local _,reason=world.buildings:canPlace(mode.kind,mode.x,mode.y,mode.rotation,player,world); prompt=reason end
+ end
  if timer>0 then prompt=message end
  UI.draw(player,world,prompt)
+ if mode then BuildView.hud(mode,player) end
 end
 function love.keypressed(key)
  if key=="escape" then
-  if UI.open then UI.open=false else love.event.quit() end
- elseif key=="r" and not player.survival:alive() then restart()
- elseif (key=="i" or key=="tab") and player.survival:alive() then UI.open=not UI.open
- elseif key=="e" and not UI.open then notify(player:collect(world)) end
+  if UI.open then UI.close() elseif mode then mode=nil else love.event.quit() end
+  return
+ end
+ if not player.survival:alive() then if key=="r" then restart() end; return end
+ if key=="i" or key=="tab" then
+  mode=nil
+  if UI.open then UI.close() else UI.show() end
+ elseif key=="b" then
+  UI.close()
+  if mode then mode=nil else mode={kind="floor",rotation=0}; cursor(love.mouse.getPosition()) end
+ elseif mode then
+  local n=tonumber(key)
+  if n and choices[n] then mode.kind=choices[n]
+  elseif key=="r" then mode.rotation=1-mode.rotation end
+ elseif not UI.open then
+  if key=="e" then notify(player:collect(world))
+  elseif key=="f" then
+   local o=world.buildings:nearest(player.x,player.y)
+   if not o then notify("Nenhuma estrutura proxima")
+   elseif o.kind=="door" then local _,msg=world.buildings:toggleDoor(o,player); notify(msg)
+   elseif o.kind=="chest" then UI.show(o)
+   elseif o.kind=="bench" then UI.show(nil,"bench") end
+  end
+ end
 end
 function love.mousepressed(x,y,button)
- if button==1 then notify(UI.click(player,x,y)) end
+ if button~=1 or not player.survival:alive() then return end
+ if UI.open then notify(UI.click(player,x,y))
+ elseif mode then
+  cursor(x,y)
+  local _,msg
+  if mode.kind=="demolish" then _,msg=world.buildings:demolish(mode.x,mode.y,mode.rotation,player)
+  else _,msg=world.buildings:place(mode.kind,mode.x,mode.y,mode.rotation,player,world) end
+  notify(msg)
+ end
 end
 function love.wheelmoved(_,y)
- if not UI.open then zoom=math.max(.6,math.min(1.8,zoom+y*.1)) end
+ if not UI.open then zoom=math.max(.6,math.min(1.8,zoom+y*.1)); if mode then cursor(love.mouse.getPosition()) end end
 end

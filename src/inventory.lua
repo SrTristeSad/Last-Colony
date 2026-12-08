@@ -77,13 +77,26 @@ function I:useSlot(index)
  return true
 end
 
--- Craft on a copy so failure never consumes ingredients.
-function I:craft(recipe)
+function I:clone()
  local copy=I.new(self.capacity)
  for i=1,self.capacity do
   local s=self.slots[i]
   if s then copy.slots[i]={id=s.id,n=s.n} end
  end
+ return copy
+end
+
+function I:transferSlot(index,destination)
+ local s=self.slots[index]
+ if not s or destination==self then return false,"Espaco vazio ou invalido" end
+ if not destination:add(s.id,s.n) then return false,"Destino sem espaco" end
+ self.slots[index]=nil
+ return true,"Transferido"
+end
+
+-- Craft on a copy so failure never consumes ingredients.
+function I:craft(recipe)
+ local copy=self:clone()
  for id,n in pairs(recipe.needs) do
   if not copy:remove(id,n) then return false,"Faltam materiais" end
  end

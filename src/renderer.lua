@@ -1,7 +1,8 @@
 local Iso=require("src.iso")
+local BuildView=require("src.build_view")
 local R={}
 local g=love.graphics
-function R.draw(world,player,zoom)
+function R.draw(world,player,zoom,mode)
  local cx,cy=Iso.project(player.x,player.y)
  local w,h=g.getDimensions()
  g.push()
@@ -21,7 +22,14 @@ function R.draw(world,player,zoom)
    g.polygon("line",a,b,c,d,e,f,j,k)
   end
  end
+ for _,o in pairs(world.buildings.floors) do BuildView.floor(o) end
  local entities={{x=player.x,y=player.y,kind="player"}}
+ for _,o in pairs(world.buildings.edges) do
+  entities[#entities+1]={x=o.x+(o.rotation==0 and .5 or 0),y=o.y+(o.rotation==1 and .5 or 0),structure=o}
+ end
+ for _,o in pairs(world.buildings.furniture) do
+  entities[#entities+1]={x=o.x+.5,y=o.y+.5,structure=o}
+ end
  for _,o in ipairs(world.objects) do if o.amount>0 then entities[#entities+1]=o end end
  table.sort(entities,function(a,b)
   local da,db=a.x+a.y,b.x+b.y
@@ -31,6 +39,7 @@ function R.draw(world,player,zoom)
  local nearby=world:nearest(player.x,player.y)
  for _,o in ipairs(entities) do
   local x,y=Iso.project(o.x,o.y)
+  if o.structure then BuildView.entity(o.structure) else
   g.setColor(0,0,0,.24)
   g.ellipse("fill",x+5,y+3,15,7)
   if nearby==o then
@@ -64,7 +73,9 @@ function R.draw(world,player,zoom)
     g.setColor(.7,.73,.74) g.line(x+10,y-32-bob,x+20,y-28-bob)
    end
   end
+  end
  end
+ if mode then BuildView.preview(world,player,mode) end
  g.pop()
  g.setColor(1,1,1)
 end
