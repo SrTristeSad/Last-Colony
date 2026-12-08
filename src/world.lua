@@ -1,4 +1,5 @@
 local Building=require("src.building")
+local Combat=require("src.combat")
 local W={}
 W.__index=W
 function W.new()
@@ -19,6 +20,7 @@ function W.new()
  for _,s in ipairs(starter) do
   self.objects[#self.objects+1]={x=s[1],y=s[2],kind=s[3],amount=6}
  end
+ self.enemies=Combat.spawn(self)
  return self
 end
 function W:blocked(x,y,r)

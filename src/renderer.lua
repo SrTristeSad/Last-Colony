@@ -1,5 +1,6 @@
 local Iso=require("src.iso")
 local BuildView=require("src.build_view")
+local CombatView=require("src.combat_view")
 local R={}
 local g=love.graphics
 function R.draw(world,player,zoom,mode)
@@ -31,6 +32,7 @@ function R.draw(world,player,zoom,mode)
   entities[#entities+1]={x=o.x+.5,y=o.y+.5,structure=o}
  end
  for _,o in ipairs(world.objects) do if o.amount>0 then entities[#entities+1]=o end end
+ for _,e in ipairs(world.enemies) do entities[#entities+1]={x=e.x,y=e.y,enemy=e} end
  table.sort(entities,function(a,b)
   local da,db=a.x+a.y,b.x+b.y
   if da==db then return a.x<b.x end
@@ -39,7 +41,9 @@ function R.draw(world,player,zoom,mode)
  local nearby=world:nearest(player.x,player.y)
  for _,o in ipairs(entities) do
   local x,y=Iso.project(o.x,o.y)
-  if o.structure then BuildView.entity(o.structure) else
+  if o.structure then BuildView.entity(o.structure)
+  elseif o.enemy then CombatView.draw(o.enemy,x,y)
+  else
   g.setColor(0,0,0,.24)
   g.ellipse("fill",x+5,y+3,15,7)
   if nearby==o then
@@ -65,13 +69,14 @@ function R.draw(world,player,zoom,mode)
    g.setColor(.19,.23,.28)
    g.line(x-4,y-9-bob,x-5+walk*3,y)
    g.line(x+4,y-9-bob,x+5-walk*3,y)
-   g.setColor(.34,.46,.45) g.rectangle("fill",x-8,y-24-bob,16,16,4)
+   g.setColor((player.damageFlash or 0)>0 and {1,.32,.30} or {.34,.46,.45}) g.rectangle("fill",x-8,y-24-bob,16,16,4)
    g.setColor(.75,.57,.39) g.circle("fill",x,y-28-bob,7)
    g.setColor(.22,.19,.15) g.circle("fill",x+math.cos(angle)*4,y-28-bob+math.sin(angle)*4,2)
    if player.equipped then
     g.setColor(.65,.45,.24) g.line(x+8,y-16-bob,x+15,y-30-bob)
     g.setColor(.7,.73,.74) g.line(x+10,y-32-bob,x+20,y-28-bob)
    end
+   CombatView.attack(player,x,y)
   end
   end
  end

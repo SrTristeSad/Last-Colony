@@ -25,7 +25,7 @@ function U.draw(player,world,prompt)
  bar("Fome",player.survival.hunger,29,59,{.78,.61,.26})
  bar("Sede",player.survival.thirst,29,93,{.24,.57,.79})
  panel(w-230,16,214,76)
- label("LAST COLONY  v0.0.3",w-217,27)
+ label("LAST COLONY  v0.0.4",w-217,27)
  label("Mochila: "..player.inventory:used().."/"..player.inventory.capacity,w-217,49)
  label("I / Tab: inventario",w-217,68)
  panel(16,h-54,w-32,38)
@@ -35,7 +35,7 @@ function U.draw(player,world,prompt)
   local x,y=layout()
   panel(x,y,668,408)
   label("MOCHILA",x+18,y+15)
-  label(U.chest and "BAU" or (U.station and "BANCADA" or "FABRICACAO"),x+350,y+15)
+  label(U.chest and (U.chest.kind=="chest" and "BAU" or "SAQUE") or (U.station and "BANCADA" or "FABRICACAO"),x+350,y+15)
   label("I / Esc: fechar",x+535,y+15)
   for i=1,player.inventory.capacity do
    local a=x+18+((i-1)%4)*76
@@ -67,7 +67,7 @@ function U.draw(player,world,prompt)
   else
   for i,r in ipairs(Recipes) do
    if not r.station or r.station==U.station then
-   local a,b=x+350,y+48+(i-1)*70
+   local a,b=x+350,y+48+(i-1)*58
    local enough=true
    local parts={}
    for id,n in pairs(r.needs) do
@@ -77,15 +77,15 @@ function U.draw(player,world,prompt)
    end
    table.sort(parts)
    g.setColor(enough and {.19,.32,.23} or {.15,.18,.17})
-   g.rectangle("fill",a,b,298,64,5)
-   label(Items[r.id].name,a+10,b+8)
-   label(table.concat(parts,"  "),a+10,b+29)
-   label(enough and "Clique para fabricar" or "Faltam materiais",a+10,b+46)
+   g.rectangle("fill",a,b,298,54,5)
+   label(Items[r.id].name,a+10,b+4)
+   label(table.concat(parts,"  "),a+10,b+20)
+   label(enough and "Clique para fabricar" or "Faltam materiais",a+10,b+36)
   end
   end
   end
   label(U.chest and "Clique para transferir a pilha." or "Clique em um item para usar ou equipar.",x+18,y+366)
-  label("Equipado: "..(player.equipped and Items[player.equipped].name or "Nada"),x+350,y+345)
+  label("Equipado: "..(player.equipped and Items[player.equipped].name or "Nada"),x+350,y+350)
  end
  if not player.survival:alive() then
   g.setColor(0,0,0,.75) g.rectangle("fill",0,0,w,h)
@@ -100,6 +100,7 @@ function U.click(player,mx,my)
   local b=y+48+math.floor((i-1)/4)*76
   if mx>=a and mx<a+70 and my>=b and my<b+70 then
    if U.chest then
+    if U.chest.kind~="chest" then return "Retire itens do saque" end
     local _,msg=player.inventory:transferSlot(i,U.chest.inventory)
     if player.equipped and player.inventory:count(player.equipped)==0 then player.equipped=nil end
     return msg
@@ -120,7 +121,7 @@ function U.click(player,mx,my)
  end
  for i,r in ipairs(Recipes) do
   local a,b=x+350,y+48+(i-1)*70
-  if (not r.station or r.station==U.station) and mx>=a and mx<a+298 and my>=b and my<b+64 then
+  if (not r.station or r.station==U.station) and mx>=a and mx<a+298 and my>=b and my<b+54 then
    local _,msg=player.inventory:craft(r)
    return msg
   end

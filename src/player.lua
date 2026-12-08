@@ -5,7 +5,7 @@ local Items=require("data.items")
 local P={}
 P.__index=P
 function P.new()
- local self=setmetatable({x=15,y=15,speed=3,radius=.22,inventory=Inventory.new(),survival=Survival.new(),direction=0,walk=0,moving=false,cooldown=0,equipped=nil},P)
+ local self=setmetatable({x=15,y=15,speed=3,radius=.22,inventory=Inventory.new(),survival=Survival.new(),direction=0,walk=0,moving=false,cooldown=0,attackCooldown=0,attackFlash=0,damageFlash=0,equipped=nil},P)
  self.inventory:add("berry",2)
  self.inventory:add("water",2)
  return self
@@ -52,9 +52,9 @@ function P:useSlot(i)
  local slot=self.inventory.slots[i]
  if not slot then return "Espaco vazio" end
  local item=Items[slot.id]
- if item.tool then
+ if item.tool or item.weapon then
   self.equipped=self.equipped~=slot.id and slot.id or nil
-  return self.equipped and ("Equipado: "..item.name) or "Ferramenta guardada"
+  return self.equipped and ("Equipado: "..item.name) or "Equipamento guardado"
  end
  if self.survival:consume(item) then
   self.inventory:useSlot(i)

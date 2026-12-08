@@ -48,6 +48,12 @@ function B:canPlace(kind,x,y,rotation,player,world)
  if def.layer=="furniture" and circleRect(player.x,player.y,player.radius,x+.16,y+.16,x+.84,y+.84) then
   return false,"Personagem no caminho"
  end
+ for _,e in ipairs(world.enemies or {}) do
+  if e.health>0 then
+   if def.layer=="edge" and edgeBlocked({kind=kind,x=x,y=y,rotation=rotation},e.x,e.y,e.radius) then return false,"Inimigo no caminho" end
+   if def.layer=="furniture" and circleRect(e.x,e.y,e.radius,x+.16,y+.16,x+.84,y+.84) then return false,"Inimigo no caminho" end
+  end
+ end
  for id,n in pairs(def.needs) do if player.inventory:count(id)<n then return false,"Faltam materiais" end end
  return true,"Construir "..def.name
 end
@@ -100,11 +106,12 @@ function B:nearest(x,y,kind)
  end
  return best
 end
-function B:toggleDoor(o,player)
+function B:toggleDoor(o,player,enemies)
  if not o or o.kind~="door" then return false,"Porta invalida" end
  if o.open then
   local closed={kind="door",x=o.x,y=o.y,rotation=o.rotation,open=false}
   if edgeBlocked(closed,player.x,player.y,player.radius) then return false,"Saia da passagem" end
+  for _,e in ipairs(enemies or {}) do if e.health>0 and edgeBlocked(closed,e.x,e.y,e.radius) then return false,"Inimigo na passagem" end end
  end
  o.open=not o.open
  return true,o.open and "Porta aberta" or "Porta fechada"

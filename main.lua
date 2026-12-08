@@ -5,6 +5,7 @@ local UI=require("src.ui")
 local Items=require("data.items")
 local BuildView=require("src.build_view")
 local Definitions=require("data.buildings")
+local Combat=require("src.combat")
 local world,player,mode
 local zoom=1
 local message,timer="",0
@@ -28,7 +29,9 @@ local function cursor(x,y)
  mode.x,mode.y=BuildView.cursor(player,zoom,x,y)
 end
 function love.update(dt)
- player:update(math.min(dt,.05),world,UI.open)
+ local step=math.min(dt,.05)
+ player:update(step,world,UI.open)
+ Combat.update(world,player,step)
  timer=math.max(0,timer-dt)
  if not player.survival:alive() then UI.close(); mode=nil end
  if mode then cursor(love.mouse.getPosition()) end
@@ -39,6 +42,9 @@ function love.draw()
  local structure=world.buildings:nearest(player.x,player.y)
  local prompt=o and ("E: coletar "..Items[o.kind].name) or "WASD: mover | B: construir"
  if structure then prompt=prompt.." | F: "..Definitions[structure.kind].name end
+ if Combat.nearestLoot(world,player) then prompt=prompt.." | G: saque" end
+ local threat=Combat.nearestThreat(world,player)
+ if threat then prompt=prompt.." | Espaco: atacar" end
  if mode then
   if mode.kind=="demolish" then prompt="Desmontar estrutura | metade dos materiais (arredondado para baixo)"
   else local _,reason=world.buildings:canPlace(mode.kind,mode.x,mode.y,mode.rotation,player,world); prompt=reason end
@@ -64,11 +70,13 @@ function love.keypressed(key)
   if n and choices[n] then mode.kind=choices[n]
   elseif key=="r" then mode.rotation=1-mode.rotation end
  elseif not UI.open then
-  if key=="e" then notify(player:collect(world))
+  if key=="space" then local _,msg=Combat.attack(world,player); notify(msg)
+  elseif key=="g" then local loot=Combat.nearestLoot(world,player); if loot then UI.show(loot) else notify("Nenhum saque proximo") end
+  elseif key=="e" then notify(player:collect(world))
   elseif key=="f" then
    local o=world.buildings:nearest(player.x,player.y)
    if not o then notify("Nenhuma estrutura proxima")
-   elseif o.kind=="door" then local _,msg=world.buildings:toggleDoor(o,player); notify(msg)
+   elseif o.kind=="door" then local _,msg=world.buildings:toggleDoor(o,player,world.enemies); notify(msg)
    elseif o.kind=="chest" then UI.show(o)
    elseif o.kind=="bench" then UI.show(nil,"bench") end
   end
