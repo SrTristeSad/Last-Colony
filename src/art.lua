@@ -1,11 +1,11 @@
 -- Local Wild Camp pack adapter. No third-party PNGs are in Git.
-local A={images={},ready=false,mounted=nil}
+local A={images={},ready=false,mounted=nil,serial=0}
 local g=love.graphics
 local fs=love.filesystem
 local aliases={
  grass={"grass"}, dirt={"dirt"}, waterTile={"water","shallow_water","water_shallow"},
  tree={"tree_full","tree"}, pine={"pine_full","pine"}, chopped={"tree_chopped"}, stump={"tree_stump"},
- rock={"boulder_whole","boulder_full","boulder"}, cracked={"boulder_cracked"}, rubble={"boulder_rubble"},
+ rock={"boulder_whole","boulder_full","boulder_intact","boulder"}, cracked={"boulder_cracked"}, rubble={"boulder_rubble"},
  berries={"berry_bush_full","berry_full","bush_full","berry_bush"}, picked={"berry_bush_empty","berry_bush_picked","berry_empty"},
  fern={"fern"}, grassTuft={"grass_tuft"}, pebbles={"pebbles"}, leaves={"fallen_leaves"}, shrub={"shrub"},
  wallX={"wall_x"}, wallY={"wall_y"}, gate={"gate_x"}, bench={"workbench"}, chest={"chest"}
@@ -80,9 +80,11 @@ function A.import(file)
  local bytes=file:read()
  file:close()
  if not bytes then return false,"Falha ao ler ZIP" end
- local data=fs.newFileData(bytes,"wildcamp_import.zip")
- if not fs.mount(data,"wildcamp_import") then return false,"ZIP invalido" end
- local images,count=A.scan("wildcamp_import")
+ A.serial=A.serial+1
+ local root="wildcamp_import_"..A.serial
+ local data=fs.newFileData(bytes,root..".zip")
+ if not fs.mount(data,root) then return false,"ZIP invalido" end
+ local images,count=A.scan(root)
  if not images then fs.unmount(data); return false,count end
  if A.mounted then fs.unmount(A.mounted) end
  A.images=images
