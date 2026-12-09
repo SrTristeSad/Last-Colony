@@ -21,6 +21,7 @@
 #include <osgDB/Options>
 #include <osgDB/Registry>
 #include <btBulletCollisionCommon.h>
+#include "daestream.hpp"
 
 namespace fs=std::filesystem;
 constexpr double units=69.99125109;
@@ -43,7 +44,7 @@ osg::ref_ptr<osg::Node> load(const fs::path& file)
     require(bool(stream),"Cannot read "+file.string());
     osg::ref_ptr<osgDB::Options> options=new osgDB::Options;
     options->setOptionString("daeUseSequencedTextureUnits");
-    auto result=reader->readNode(stream,options.get());
+    auto result=Resource::readColladaStream(*reader,stream,options.get());
     require(result.success(),"DAE stream reader rejected "+file.string()+": "+result.message());
     osg::ref_ptr<osg::Node> root=result.getNode();
     require(root.valid(),"No scene node for "+file.string());
@@ -187,6 +188,14 @@ int main(int argc,char** argv)
         bounds(*ground,{0,0,0},{84,84,.23},"ground");
         actor(*load(root/"actors"/"survivor.dae"),false);
         actor(*load(root/"actors"/"survivor-first.dae"),true);
+        // Alternate small and large XML files to exercise the same DOM
+        // allocation pattern that previously failed after the actor loads.
+        for (int i=0;i<8;++i)
+        {
+            require(load(root/"actors"/"survivor.dae").valid(),"Repeated actor read failed");
+            require(load(root/"donor"/"lc_d_floor_0_0_0.dae").valid(),"Repeated floor read failed");
+        }
+        std::cout<<"Repeated COLLADA stream loading OK\n";
         std::cout<<"Native asset probe passed: "<<count<<" meshes\n";
         return 0;
     }

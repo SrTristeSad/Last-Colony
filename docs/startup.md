@@ -39,3 +39,7 @@ build/asset-probe/lc_asset_probe build/startup/data
 ```
 
 The separate Native 3D asset checks workflow uses Ubuntu packages, which may differ from the full OpenMW dependency recipe. It has no graphical window and is not a test of OpenMW's scene manager, character controller, rendering or gameplay. It supplements rather than replaces the graphical smoke test. The existing full-engine build workflow is intentionally unchanged.
+
+### COLLADA stream regression
+
+The first native asset diagnostic (GitHub Actions run 48235717966) successfully loaded the two humanoid files, then failed on `lc_d_floor_0_0_0.dae` with a COLLADA DOM extra-content-at-end-of-document error. Inspection of the OpenSceneGraph 3.6.5 stream implementation identified a likely cause: its exactly-sized input buffer is passed to `openFromMemory` without a terminating zero byte. See [the upstream reader source](https://github.com/openscenegraph/OpenSceneGraph/blob/OpenSceneGraph-3.6.5/src/osgPlugins/dae/daeReader.cpp). The new shared `daestream.hpp` adapter supplies a zero-terminated temporary input stream to the plugin, leaving the original on-disk XML and content hash intact. OpenMW and the independent probe use the same adapter; other mesh readers are unchanged. The probe repeats alternating large actor and small floor loads after the normal bounds and joint checks. This is a proposed regression fix pending a successful native rerun, not evidence of a working graphical game. The full-engine job already started for the previous commit does not include this patch.

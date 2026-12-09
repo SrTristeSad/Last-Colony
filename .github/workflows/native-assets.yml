@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'native/assets/**'
+      - 'engine/openmw/components/resource/daestream.hpp'
       - 'tools/generate-*.py'
       - 'tools/import-3dworld.py'
       - '.github/workflows/native-assets.yml'

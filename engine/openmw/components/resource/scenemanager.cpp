@@ -60,6 +60,7 @@
 #include <components/files/memorystream.hpp>
 
 #include "bgsmfilemanager.hpp"
+#include "daestream.hpp"
 #include "errormarker.hpp"
 #include "imagemanager.hpp"
 #include "niffilemanager.hpp"
@@ -673,7 +674,9 @@ namespace Resource
 
             const std::array<std::uint64_t, 2> fileHash = Files::getHash(normalizedFilename.value(), model);
 
-            osgDB::ReaderWriter::ReadResult result = reader->readNode(model, options);
+            osgDB::ReaderWriter::ReadResult result = isColladaFile
+                ? Resource::readColladaStream(*reader, model, options.get())
+                : reader->readNode(model, options);
             if (!result.success())
                 throw std::runtime_error(std::format("Error loading {}: {} code {}", normalizedFilename.value(),
                     result.message(), static_cast<int>(result.status())));
