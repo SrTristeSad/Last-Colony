@@ -2751,6 +2751,9 @@ namespace MWMechanics
         if (mHitState != CharState_None || mDeathState != CharState_None)
             return true;
 
+        if (mPtr.getClass().isNpc()
+            && mPtr.get<ESM::NPC>()->mBase->mRace == ESM::RefId::stringRefId("lc_human"))
+            return false; // The preview gait follows physics, never drives it.
         if (Settings::game().mPlayerMovementIgnoresAnimation && mPtr == getPlayer())
             return false;
 

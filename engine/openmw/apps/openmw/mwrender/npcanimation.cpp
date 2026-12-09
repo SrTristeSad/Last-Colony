@@ -9,6 +9,7 @@
 #include <components/debug/debuglog.hpp>
 
 #include <components/misc/rng.hpp>
+#include <components/misc/constants.hpp>
 
 #include <components/misc/resourcehelpers.hpp>
 
@@ -459,6 +460,9 @@ namespace MWRender
 
     void NpcAnimation::updateNpcBase()
     {
+        mLcJoints = {};
+        mLcGait.reset();
+        mLcHasPosition = false;
         clearAnimSources();
         for (size_t i = 0; i < ESM::PRT_Count; i++)
             removeIndividualPart((ESM::PartReferenceType)i);
@@ -476,6 +480,8 @@ namespace MWRender
             setObjectRoot(first ? "meshes/lastcolony/actors/survivor-first.dae"
                                 : "meshes/lastcolony/actors/survivor.dae",
                 true, false, false);
+            bindLcJoints();
+            updateLcGait(0.f);
             if (first)
             {
                 mObjectRoot->setNodeMask(Mask_FirstPerson);
@@ -725,9 +731,75 @@ namespace MWRender
         return std::make_unique<PartHolder>(std::move(attached), model);
     }
 
+    void NpcAnimation::bindLcJoints()
+    {
+        static constexpr std::array<std::string_view, lc::actor::Count> names = {
+            "Bip01", "Bip01 Spine", "Bip01 L UpperArm", "Bip01 R UpperArm",
+            "Bip01 L Forearm", "Bip01 R Forearm", "Bip01 L Thigh", "Bip01 R Thigh",
+            "Bip01 L Calf", "Bip01 R Calf", "Bip01 L Foot", "Bip01 R Foot"
+        };
+        const auto& nodes = getNodeMap();
+        for (std::size_t i = 0; i < names.size(); ++i)
+        {
+            auto it = nodes.find(names[i]);
+            if (it == nodes.end())
+            {
+                // COLLADA loaders may use either node name or XML id.
+                std::string id(names[i]);
+                std::replace(id.begin(), id.end(), ' ', '_');
+                it = nodes.find(id);
+            }
+            if (it == nodes.end())
+                continue;
+            auto& joint = mLcJoints[i];
+            joint.node = it->second.get();
+            joint.rest = joint.node->getMatrix();
+            joint.node->setDataVariance(osg::Object::DYNAMIC);
+        }
+        if (!mLcJoints[lc::actor::Pelvis].node)
+            Log(Debug::Warning) << "Last Colony: preview root joint not found";
+    }
+
+    void NpcAnimation::updateLcGait(float seconds)
+    {
+        double travelled = 0.;
+        if (mPtr.isInCell() && seconds > 0.f)
+        {
+            const auto position = mPtr.getRefData().getPosition().asVec3();
+            if (mLcHasPosition)
+            {
+                const auto delta = position - mLcPreviousPosition;
+                travelled = std::hypot(delta.x(), delta.y()) / Constants::UnitsPerMeter;
+            }
+            mLcPreviousPosition = position;
+            mLcHasPosition = true;
+        }
+        else if (!mPtr.isInCell())
+            mLcHasPosition = false;
+
+        const auto p = mLcGait.advance(travelled, seconds, mViewMode == VM_FirstPerson);
+        for (std::size_t i = 0; i < mLcJoints.size(); ++i)
+        {
+            auto& joint = mLcJoints[i];
+            if (!joint.node)
+                continue;
+            // Always compose from the bind pose: never accumulate rotations.
+            auto matrix = osg::Matrix::rotate(p.pitch[i], 1., 0., 0.) * joint.rest;
+            if (i == lc::actor::Pelvis)
+                matrix.setTrans(matrix.getTrans() + osg::Vec3d(0., 0., p.bob * Constants::UnitsPerMeter));
+            joint.node->setMatrix(matrix);
+        }
+    }
+
     osg::Vec3f NpcAnimation::runAnimation(float timepassed)
     {
         osg::Vec3f ret = Animation::runAnimation(timepassed);
+
+        if (mNpc->mRace == ESM::RefId::stringRefId("lc_human"))
+        {
+            updateLcGait(timepassed);
+            return ret;
+        }
 
         mHeadAnimationTime->update(timepassed);
 
@@ -1170,6 +1242,8 @@ namespace MWRender
 
     void NpcAnimation::updatePtr(const MWWorld::Ptr& updated)
     {
+        mLcHasPosition = false;
+        mLcGait.reset();
         Animation::updatePtr(updated);
         mHeadAnimationTime->updatePtr(updated);
     }

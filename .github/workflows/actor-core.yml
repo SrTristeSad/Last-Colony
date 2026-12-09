@@ -1,0 +1,21 @@
+name: Actor locomotion checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'engine/openmw/apps/openmw/mwrender/lastcolonygait.hpp'
+      - 'native/actor/**'
+      - '.github/workflows/actor-core.yml'
+permissions:
+  contents: read
+jobs:
+  gait:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test procedural gait
+        run: |
+          mkdir -p build/actor
+          c++ -std=c++20 -Wall -Wextra -Werror -Iengine/openmw/apps/openmw/mwrender native/actor/test_gait.cpp -o build/actor/test_gait
+          build/actor/test_gait

@@ -900,6 +900,11 @@ namespace Resource
         if (blacklist.contains(filename))
             return false;
 
+        // These rigid original actor meshes have movable named transforms
+        // even though their COLLADA files contain no authored keyframes.
+        if (filename.starts_with("meshes/lastcolony/actors/"))
+            return false;
+
         const std::string_view::size_type slashpos = filename.find_last_of('/');
         if (slashpos != std::string_view::npos && slashpos + 1 < filename.size())
         {

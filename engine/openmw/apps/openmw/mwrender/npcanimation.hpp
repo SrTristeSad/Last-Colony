@@ -4,6 +4,8 @@
 #include "actoranimation.hpp"
 #include "animation.hpp"
 #include "weaponanimation.hpp"
+#include "lastcolonygait.hpp"
+#include <osg/MatrixTransform>
 
 #include <components/vfs/pathutil.hpp>
 
@@ -79,6 +81,19 @@ namespace MWRender
 
         bool mAccurateAiming;
         float mAimingFactor;
+
+        // Last Colony preview-only procedural pose state.
+        struct LcJoint
+        {
+            osg::ref_ptr<osg::MatrixTransform> node;
+            osg::Matrix rest;
+        };
+        std::array<LcJoint, lc::actor::Count> mLcJoints{};
+        lc::actor::Gait mLcGait;
+        osg::Vec3f mLcPreviousPosition;
+        bool mLcHasPosition{};
+        void bindLcJoints();
+        void updateLcGait(float seconds);
 
         void updateNpcBase();
 
