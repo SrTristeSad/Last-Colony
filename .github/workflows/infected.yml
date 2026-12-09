@@ -6,6 +6,7 @@ on:
     paths:
       - 'game/**'
       - 'tests/test_infected.lua'
+      - 'tests/test_wander.lua'
       - 'tests/test_encounters.lua'
       - 'tests/test_population.lua'
       - 'tests/test_melee.lua'
@@ -26,6 +27,7 @@ jobs:
         run: |
           luajit -b game/scripts/lastcolony/infected-controller.lua /tmp/lc-infected.luac
           luajit tests/test_infected.lua
+          luajit tests/test_wander.lua
           luajit -b game/scripts/lastcolony/encounters-global.lua /tmp/lc-encounters.luac
           luajit tests/test_encounters.lua
           luajit -b game/scripts/lastcolony/population-global.lua /tmp/lc-population.luac

@@ -7,16 +7,35 @@ local I = require('openmw.interfaces')
 local brain = require('scripts.lastcolony.infected-brain')
 local melee = require('scripts.lastcolony.melee')
 local animation = require('openmw.animation')
+local wander = require('scripts.lastcolony.infected-wander')
 
 local units=69.99125109
 local interval=.25
 local elapsed=0
 local state=brain.new()
+local patrol=wander.new()
 local bite=melee.newBite()
 local heard
 
 local function metres(p)
     return {x=p.x/units,y=p.y/units,z=p.z/units}
+end
+
+local function walkable(obj,from,to)
+    local collision=nearby.COLLISION_TYPE.World+nearby.COLLISION_TYPE.Door+
+        nearby.COLLISION_TYPE.HeightMap
+    local dest=util.vector3(to.x*units,to.y*units,to.z*units)
+    local ground=nearby.castRay(dest+util.vector3(0,0,.8*units),
+        dest-util.vector3(0,0,1.2*units),{collisionType=collision,ignore=obj})
+    if not ground.hit or not ground.hitPos then return end
+    local z=ground.hitPos.z/units
+    if math.abs(z-from.z)>.65 then return end
+    local eye=util.vector3(0,0,.8*units)
+    -- Sphere casts cannot use ignore; actors are excluded by collision mask.
+    local hit=nearby.castRay(obj.position+eye,ground.hitPos+eye,
+        {collisionType=collision,radius=.3*units})
+    if hit.hit then return end
+    return {x=to.x,y=to.y,z=z+.05}
 end
 
 local function onUpdate(dt)
@@ -29,10 +48,12 @@ local function onUpdate(dt)
     local step=elapsed
     elapsed=0
     local active=I.AI.getActivePackage()
+    local isTravel=active~=nil and active.type=='Travel'
+    local patrolActive=patrol.goal~=nil
     local obs={
         position=metres(obj.position),
         alive=not types.Actor.isDead(obj),
-        travelling=active~=nil and active.type=='Travel',
+        travelling=isTravel and not patrolActive,
         visible=false,
         heard=heard,
         vision=profile.vision,
@@ -63,6 +84,13 @@ local function onUpdate(dt)
         animation.playLastColonyGesture(self,'bite')
     end
     local action=brain.step(state,obs,step)
+    local idleAction=wander.step(patrol,{
+        id=obj.recordId,position=obs.position,alive=obs.alive,
+        mode=state.mode,attacking=canBite,travelling=isTravel and patrolActive,
+    },step,function(from,to) return walkable(obj,from,to) end)
+    -- A newly acquired target replaces idle Travel even when it is close.
+    -- If no pursuit action is needed, the idle cancellation stops the actor.
+    if not action then action=idleAction end
     if action and action.kind=='stop' then
         I.AI.removePackages('Travel')
     elseif action and action.kind=='travel' then
@@ -111,5 +139,5 @@ local function noise(data)
 end
 return {engineHandlers={
     onUpdate=onUpdate,
-    onLoad=function() state=brain.new(); bite=melee.newBite(); elapsed=0; heard=nil end,
+    onLoad=function() state=brain.new(); patrol=wander.new(); bite=melee.newBite(); elapsed=0; heard=nil end,
 },eventHandlers={LastColonyMeleeHit=hit,LastColonyNoise=noise}}
