@@ -1,4 +1,5 @@
 #include "npcanimation.hpp"
+#include "lastcolonyinfected.hpp"
 
 #include <osg/Depth>
 #include <osg/MatrixTransform>
@@ -479,9 +480,10 @@ namespace MWRender
             mHeadModel.clear();
             mHairModel.clear();
             const bool first = mViewMode == VM_FirstPerson;
-            setObjectRoot(first ? "meshes/lastcolony/actors/survivor-first.dae"
-                                : "meshes/lastcolony/actors/survivor.dae",
-                true, false, false);
+            const char* infected=lc::actor::infectedModel(mNpc->mId);
+            const std::string model=first ? "meshes/lastcolony/actors/survivor-first.dae"
+                : (infected ? std::string("meshes/")+infected : "meshes/lastcolony/actors/survivor.dae");
+            setObjectRoot(model,true,false,false);
             bindLcJoints();
             updateLcWeapon();
             updateLcGait(0.f);

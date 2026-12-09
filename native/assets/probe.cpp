@@ -385,6 +385,8 @@ int main(int argc,char** argv)
         bounds(*sidewalk,{0,0,0},{52,2,.16},"sidewalk");
         actor(*load(root/"actors"/"survivor.dae"),false);
         actor(*load(root/"actors"/"survivor-first.dae"),true);
+        for(const auto* name: {"infected-wanderer.dae","infected-alert.dae","infected-heavy.dae"})
+            actor(*load(root/"actors"/name),false);
         heldWeapon(*load(root/"actors"/"survivor-first.dae"),root/"art"/"knife-held.dae");
         heldWeapon(*load(root/"actors"/"survivor.dae"),root/"art"/"axe-held.dae");
         // Alternate small and large XML files to exercise the same DOM

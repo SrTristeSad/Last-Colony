@@ -63,7 +63,7 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(counts[b"GLOB"],10)
             self.assertEqual(counts[b"SKIL"],27)
             self.assertEqual(counts[b"MGEF"],143)
-            self.assertEqual(counts[b"NPC_"],3)
+            self.assertEqual(counts[b"NPC_"],4)
             self.assertEqual(counts[b"CELL"],1)
             self.assertEqual(counts[b"MISC"],10)
             self.assertEqual(counts[b"CLOT"],3)
@@ -332,6 +332,15 @@ class StartupTests(unittest.TestCase):
                 self.assertEqual(len(npc[b"NPDT"][0]),52)
                 self.assertEqual(struct.unpack("<H3B3xi",npc[b"AIDT"][0]),(0,0,0,0,0))
                 self.assertGreater(pos[2],0)
+                variant=startup.infected.VARIANTS[name]
+                self.assertEqual(npc[b"FNAM"][0][:-1].decode(),variant["label"])
+                self.assertEqual(struct.unpack_from("<H",npc[b"NPDT"][0],38)[0],variant["health"])
+                inventory=[]
+                for raw in npc[b"NPCO"]:
+                    count,item=struct.unpack("<i32s",raw)
+                    inventory.append((item.rstrip(b"\0").decode(),count))
+                self.assertEqual(inventory,variant["loot"])
+                self.assertTrue((out/"meshes"/"lastcolony"/"actors"/(variant["model"]+".dae")).is_file())
             cfg=(out/startup.SCRIPT_LIST).read_text()
             self.assertIn("NPC: scripts/lastcolony/infected-controller.lua",cfg)
             for filename in ("infected-controller.lua","infected-brain.lua"):

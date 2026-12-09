@@ -59,6 +59,7 @@
 #include "../mwworld/worldmodel.hpp"
 
 #include "../mwrender/npcanimation.hpp"
+#include "../mwrender/lastcolonyinfected.hpp"
 #include "../mwrender/objects.hpp"
 #include "../mwrender/renderinginterface.hpp"
 
@@ -406,7 +407,10 @@ namespace MWClass
     {
         const MWWorld::LiveCellRef<ESM::NPC>* ref = ptr.get<ESM::NPC>();
         if (ref->mBase->mRace == ESM::RefId::stringRefId("lc_human"))
-            return VFS::Path::NormalizedView("lastcolony/actors/survivor.dae");
+        {
+            const char* model=lc::actor::infectedModel(ref->mBase->mId);
+            return VFS::Path::NormalizedView(model?model:"lastcolony/actors/survivor.dae");
+        }
         const VFS::Path::NormalizedView model = [&]() -> VFS::Path::NormalizedView {
             const ESM::Race* race = MWBase::Environment::get().getESMStore()->get<ESM::Race>().find(ref->mBase->mRace);
             if (race->mData.mFlags & ESM::Race::Beast)
@@ -425,7 +429,10 @@ namespace MWClass
     {
         const MWWorld::LiveCellRef<ESM::NPC>* ref = ptr.get<ESM::NPC>();
         if (ref->mBase->mRace == ESM::RefId::stringRefId("lc_human"))
-            return VFS::Path::Normalized("meshes/lastcolony/actors/survivor.dae");
+        {
+            const char* model=lc::actor::infectedModel(ref->mBase->mId);
+            return VFS::Path::toNormalized(model?std::string("meshes/")+model:"meshes/lastcolony/actors/survivor.dae");
+        }
 
         const ESM::Race* race = MWBase::Environment::get().getESMStore()->get<ESM::Race>().find(ref->mBase->mRace);
         if (race->mData.mFlags & ESM::Race::Beast)
@@ -821,6 +828,14 @@ namespace MWClass
             return werewolfAction;
 
         const MWMechanics::CreatureStats& stats = getCreatureStats(ptr);
+        // Original infected do not expose conversation or pickpocketing.
+        // Their native inventory is opened only after death.
+        if (lc::actor::infectedModel(ptr.get<ESM::NPC>()->mBase->mId))
+        {
+            if (stats.isDead() && actor == MWMechanics::getPlayer())
+                return std::make_unique<MWWorld::ActionOpen>(ptr);
+            return std::make_unique<MWWorld::FailedAction>();
+        }
         const MWMechanics::AiSequence& aiSequence = stats.getAiSequence();
         const bool isPursuing = aiSequence.isInPursuit() && actor == MWMechanics::getPlayer();
         const bool inCombatWithActor = aiSequence.isInCombat(actor) || isPursuing;

@@ -21,7 +21,8 @@ end
 
 local function onUpdate(dt)
     local obj=self.object
-    if obj.recordId~='lc_infected_a' and obj.recordId~='lc_infected_b' then return end
+    local profile=melee.infectedProfiles[obj.recordId]
+    if not profile then return end
     if dt<=0 then return end
     elapsed=elapsed+dt
     if elapsed<interval then return end
@@ -34,6 +35,7 @@ local function onUpdate(dt)
         travelling=active~=nil and active.type=='Travel',
         visible=false,
         heard=heard,
+        vision=profile.vision,
     }
     heard=nil
     local player=nearby.players[1]
@@ -41,7 +43,7 @@ local function onUpdate(dt)
         and player.cell==obj.cell then
         local p=player.position
         local delta=p-obj.position
-        if delta:length()<=brain.retainRadius*units then
+        if delta:length()<=brain.retainRadius*units*profile.vision then
             obs.target=metres(p)
             local eye=util.vector3(0,0,1.6*units)
             local hit=nearby.castRay(obj.position+eye,p+eye,{
@@ -53,9 +55,9 @@ local function onUpdate(dt)
         end
     end
     local canBite=obs.alive and obs.visible and player~=nil
-        and melee.validRange(obj.position,player.position,melee.bite.range)
+        and melee.validRange(obj.position,player.position,profile.range)
     local preparing=bite.windup~=nil
-    if melee.stepBite(bite,step,canBite) then
+    if melee.stepBite(bite,step,canBite,profile) then
         player:sendEvent('LastColonyBite',{attacker=obj})
     elseif not preparing and bite.windup~=nil then
         animation.playLastColonyGesture(self,'bite')
@@ -99,12 +101,13 @@ local function noise(data)
         or obj.cell.name~='LC Donor Geometry' or source.cell~=obj.cell then return end
     local at=metres(data.position)
     local listener=metres(obj.position)
-    if not brain.canHear(listener,at,false) then return end
+    local profile=melee.infectedProfiles[obj.recordId]
+    if not brain.canHear(listener,at,false,profile.hearing) then return end
     local eye=util.vector3(0,0,1.4*units)
     local muffled=nearby.castRay(obj.position+eye,data.position+eye,{
         ignore=obj,collisionType=nearby.COLLISION_TYPE.World+nearby.COLLISION_TYPE.Door+
             nearby.COLLISION_TYPE.HeightMap}).hit
-    if brain.canHear(listener,at,muffled) then heard=at end
+    if brain.canHear(listener,at,muffled,profile.hearing) then heard=at end
 end
 return {engineHandlers={
     onUpdate=onUpdate,

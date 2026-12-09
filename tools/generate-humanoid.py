@@ -37,7 +37,7 @@ def ellipsoid(center,radii,rings=8,sides=12):
         tris.append((a+j,bottom,a+k))
     return verts,tris
 
-def build(path,first_person=False):
+def build(path,first_person=False,variant=None):
     root=ET.Element("COLLADA",xmlns="http://www.collada.org/2005/11/COLLADASchema",version="1.4.1")
     def el(parent,tag,attrs=None,value=None):
         n=ET.SubElement(parent,tag,attrs or {})
@@ -55,6 +55,12 @@ def build(path,first_person=False):
     scene=el(scenes,"visual_scene",{"id":"scene"})
     palette={"shirt":(.27,.36,.33),"pants":(.19,.23,.28),"skin":(.74,.53,.39),
              "hair":(.17,.12,.09),"boots":(.13,.12,.11),"eyes":(.18,.15,.13)}
+    variants={
+        "wanderer":{"shirt":(.48,.31,.23),"pants":(.26,.25,.23),"skin":(.47,.55,.41),"eyes":(.78,.81,.66)},
+        "alert":{"shirt":(.31,.27,.43),"pants":(.19,.19,.26),"skin":(.62,.60,.47),"eyes":(.89,.83,.59)},
+        "heavy":{"shirt":(.32,.33,.24),"pants":(.29,.23,.20),"skin":(.52,.53,.45),"eyes":(.76,.75,.65)},
+    }
+    if variant: palette.update(variants[variant])
     for name,color in palette.items():
         effect=el(effects,"effect",{"id":name+"-fx"})
         tech=el(el(effect,"profile_COMMON"),"technique",{"sid":"common"})
@@ -149,3 +155,5 @@ def generate(out):
     actor=Path(out)/"meshes"/"lastcolony"/"actors"
     build(actor/"survivor.dae")
     build(actor/"survivor-first.dae",True)
+    for variant in ('wanderer','alert','heavy'):
+        build(actor/('infected-'+variant+'.dae'),variant=variant)

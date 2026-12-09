@@ -66,13 +66,13 @@ local function bitten(data)
     local a=data.attacker
     if not a:isValid() or not rules.infected(a.recordId) or types.Actor.isDead(a)
         or not obj.cell or obj.cell.name~='LC Donor Geometry' or a.cell~=obj.cell
-        or not rules.validRange(a.position,obj.position,rules.bite.range) then return end
+        or not rules.validRange(a.position,obj.position,rules.infectedProfiles[a.recordId].range) then return end
     local eye=util.vector3(0,0,1.4*rules.units)
     if nearby.castRay(a.position+eye,obj.position+eye,
         {ignore=a,collisionType=nearby.COLLISION_TYPE.World+nearby.COLLISION_TYPE.Door+
             nearby.COLLISION_TYPE.HeightMap}).hit then return end
     local health=types.Actor.stats.dynamic.health(self)
-    health.current=rules.afterHit(health.current,rules.bite.damage)
+    health.current=rules.afterHit(health.current,rules.infectedProfiles[a.recordId].damage)
     wounds.bite(injuries)
     ui.showMessage('Infected bite: bleeding and infection.')
 end

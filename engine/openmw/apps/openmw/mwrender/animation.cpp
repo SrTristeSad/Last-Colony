@@ -1565,8 +1565,7 @@ namespace MWRender
         std::string defaultSkeleton;
         bool inject = false;
 
-        const bool lcRigidModel = model == "meshes/lastcolony/actors/survivor.dae"
-            || model == "meshes/lastcolony/actors/survivor-first.dae";
+        const bool lcRigidModel = model.starts_with("meshes/lastcolony/actors/");
         if (!lcRigidModel && Settings::game().mUseAdditionalAnimSources && mPtr.getClass().isActor())
         {
             if (isCreature)

@@ -19,8 +19,8 @@ local function copy(p)
     return {x=p.x,y=p.y,z=p.z}
 end
 
-function M.canHear(listener,source,muffled)
-    return distance(listener,source)<=M.hearingRadius*(muffled and M.muffledFactor or 1)
+function M.canHear(listener,source,muffled,multiplier)
+    return distance(listener,source)<=M.hearingRadius*(multiplier or 1)*(muffled and M.muffledFactor or 1)
 end
 
 function M.new()
@@ -35,7 +35,7 @@ function M.step(state, observation, dt)
         state.lastSeen=nil
     else
         local target=observation.target
-        local radius=state.mode=='idle' and M.acquireRadius or M.retainRadius
+        local radius=(state.mode=='idle' and M.acquireRadius or M.retainRadius)*(observation.vision or 1)
         if target and observation.visible and distance(me,target)<=radius then
             state.lastSeen=copy(target)
             state.unseen=0
