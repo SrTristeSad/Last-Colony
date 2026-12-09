@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'native/assets/**'
+      - 'vendor/Quaternius/**'
       - 'game/**'
       - 'engine/openmw/components/resource/daestream.hpp'
       - 'engine/openmw/apps/openmw/mwrender/lastcolonygait.hpp'
@@ -34,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          build/asset-probe/lc_asset_probe build/startup/data 2>&1 | tee build/asset-probe/report.txt
+          (cd build/startup/data && ../../asset-probe/lc_asset_probe .) 2>&1 | tee build/asset-probe/report.txt
       - name: Upload diagnostic report
         if: always()
         uses: actions/upload-artifact@v4

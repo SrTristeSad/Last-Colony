@@ -25,6 +25,8 @@ actor=load_module("generate-humanoid")
 loot=load_module("generate-loot")
 infected=load_module("generate-infected")
 survival=load_module("generate-survival")
+art=load_module("generate-art")
+ui_art=load_module("generate-ui-art")
 sub,record,cstr=preview.sub,preview.record,preview.cstr
 GAME="lastcolony-startup.omwgame"
 SCRIPT_LIST="lastcolony.omwscripts"
@@ -130,9 +132,17 @@ def generate(out):
     converted=[workbench(raw) for raw in statics]
     if sum(raw[:4]==b"ACTI" for raw in converted)!=1:
         raise ValueError("Expected exactly one original workbench counter")
-    body=base+loot.generate(out)+survival.generate(out)+infected.records()+converted+[
-        loot.append_refs(cells[0][16:],len(statics)+1,
-            loot.PLACEMENTS+infected.PLACEMENTS+survival.PLACEMENTS)]
+    cell_body=cells[0][16:]
+    # Daylight palette for the synthetic test cell only; donor import stays neutral.
+    old=sub("AMBI",struct.pack("<IIIf",0x00909090,0x00ffffff,0x00606060,0.0))
+    new=sub("AMBI",struct.pack("<IIIf",0x00d0cbc5,0x00eff6ff,0x00cbbba9,0.0))
+    if cell_body.count(old)!=1: raise ValueError("Unexpected fixture lighting")
+    cell_body=cell_body.replace(old,new)
+    props=art.generate(out,preview)
+    ui_art.generate(out)
+    body=base+loot.generate(out)+survival.generate(out)+infected.records()+converted+props+[
+        loot.append_refs(cell_body,len(statics)+1,
+            loot.PLACEMENTS+infected.PLACEMENTS+survival.PLACEMENTS+art.refs())]
     install_scripts(out)
     header=struct.pack("<fI32s256sI",1.3,1,b"Last Colony",b"Original startup compatibility fixture",len(body))
     (out/GAME).write_bytes(record("TES3",sub("HEDR",header))+b"".join(body))

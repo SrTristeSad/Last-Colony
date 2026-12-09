@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'engine/openmw/**'
+      - 'vendor/Quaternius/**'
       - 'tools/generate-*.py'
       - 'game/**'
       - 'tools/import-3dworld.py'

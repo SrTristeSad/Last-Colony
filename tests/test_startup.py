@@ -155,7 +155,7 @@ class StartupTests(unittest.TestCase):
             placed=startup.loot.PLACEMENTS+startup.infected.PLACEMENTS+startup.survival.PLACEMENTS
             self.assertEqual(set(refs),set(statics)|{name for name,_ in placed})
             self.assertEqual(len(refs),len(set(refs)))
-            self.assertEqual(len(refs),9+len(objects)+len(placed))
+            self.assertEqual(len(refs),9+len(objects)+len(placed)+len(startup.art.PLACEMENTS))
             for name in by_id:
                 modl=statics[name][b"MODL"][0].rstrip(b"\0").decode()
                 self.assertTrue((out/"meshes"/modl).is_file())
@@ -224,6 +224,29 @@ class StartupTests(unittest.TestCase):
             ids=set(re.findall(r"'(lc_[a-z_]+)'",recipe))
             self.assertEqual(ids, {i[0] for i in startup.loot.ITEMS})
 
+    def test_imported_art_and_original_ui(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)
+            startup.generate(out)
+            ns={"c":"http://www.collada.org/2005/11/COLLADASchema"}
+            recs=list(startup.payload_records((out/startup.GAME).read_bytes()))
+            statics={fields(raw)[b"NAME"][0][:-1].decode():fields(raw)
+                     for tag,raw in recs if tag==b"STAT"}
+            for id,name,pos in startup.art.PLACEMENTS:
+                mesh=out/"meshes"/statics[id][b"MODL"][0][:-1].decode()
+                tree=ET.parse(mesh)
+                images=tree.findall(".//c:library_images/c:image/c:init_from",ns)
+                self.assertTrue(images)
+                for img in images:
+                    self.assertTrue((out/img.text).read_bytes().startswith(b"\x89PNG"))
+                self.assertTrue(tree.findall(".//c:triangles/c:input[@semantic='TEXCOORD']",ns))
+            for name in ("target","tx_cursor","compass","menu_bar_gray","menu_thin_border_top"):
+                data=(out/"textures"/(name+".dds")).read_bytes()
+                self.assertEqual(data[:4],b"DDS ")
+                self.assertEqual(struct.unpack_from("<I",data,4)[0],124)
+                h,w=struct.unpack_from("<II",data,12)
+                self.assertEqual(len(data),128+w*h*4)
+
     def test_survival_records(self):
         with tempfile.TemporaryDirectory() as d:
             out=Path(d)
@@ -275,7 +298,7 @@ class StartupTests(unittest.TestCase):
             startup.generate(out)
             master=out/startup.GAME
             rows=list(manifest.placements(master))
-            self.assertEqual(len(rows),9+len(startup.traffic.original_neighborhood()))
+            self.assertEqual(len(rows),9+len(startup.traffic.original_neighborhood())+len(startup.art.PLACEMENTS))
             expected={name:pos for name,mesh,pos,color in startup.traffic.original_neighborhood()}
             for name,model,pos in rows:
                 self.assertTrue((out/"meshes"/model).is_file())

@@ -67,10 +67,7 @@ def original_neighborhood():
     for index,x in enumerate((9,28,49)):
         add("bin_"+str(index),p.box(.55,.55,.75),(x,7,-.10),(.25,.32,.29))
         add("bin_lid_"+str(index),p.box(.62,.62,.08),(x-.035,6.965,.65),(.20,.25,.23))
-    for index,x in enumerate((7,30,53)):
-        add("lamp_"+str(index),p.box(.12,.12,3.2),(x,6.4,-.10),(.27,.29,.31))
-        add("lamp_arm_"+str(index),p.box(.12,.85,.12),(x,5.65,3.05),(.27,.29,.31))
-        add("lamp_head_"+str(index),p.box(.28,.42,.16),(x-.08,5.55,2.96),(.76,.75,.61))
+    # Detailed CC0 lamp models are installed by generate-startup.py.
     return objects
 
 def generate(output):

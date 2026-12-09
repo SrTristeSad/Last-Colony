@@ -74,7 +74,7 @@ def dae(mesh, color):
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
  <asset><contributor><author>Last Colony</author></contributor><created>2026-12-09T00:00:00Z</created><modified>2026-12-09T00:00:00Z</modified><unit name="engine_unit" meter="1"/><up_axis>Z_UP</up_axis></asset>
- <library_effects><effect id="paint-fx"><profile_COMMON><technique sid="common"><lambert><diffuse><color>{rgb} 1</color></diffuse></lambert></technique></profile_COMMON></effect></library_effects>
+ <library_effects><effect id="paint-fx"><profile_COMMON><technique sid="common"><lambert><ambient><color>{rgb} 1</color></ambient><diffuse><color>{rgb} 1</color></diffuse></lambert></technique></profile_COMMON></effect></library_effects>
  <library_materials><material id="paint"><instance_effect url="#paint-fx"/></material></library_materials>
  <library_geometries><geometry id="shape"><mesh>
  <source id="positions"><float_array id="positions-array" count="{len(vertices)*3}">{coords}</float_array><technique_common><accessor source="#positions-array" count="{len(vertices)}" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>

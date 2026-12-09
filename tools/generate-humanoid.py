@@ -58,7 +58,9 @@ def build(path,first_person=False):
     for name,color in palette.items():
         effect=el(effects,"effect",{"id":name+"-fx"})
         tech=el(el(effect,"profile_COMMON"),"technique",{"sid":"common"})
-        el(el(el(tech,"lambert"),"diffuse"),"color",value=" ".join(map(str,(*color,1))))
+        lambert=el(tech,"lambert")
+        el(el(lambert,"ambient"),"color",value=" ".join(map(str,(*color,1))))
+        el(el(lambert,"diffuse"),"color",value=" ".join(map(str,(*color,1))))
         mat=el(materials,"material",{"id":name})
         el(mat,"instance_effect",{"url":"#"+name+"-fx"})
     def vec(v): return " ".join(f"{x*UNIT:.7f}" for x in v)
