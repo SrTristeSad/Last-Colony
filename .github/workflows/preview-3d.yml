@@ -1,0 +1,43 @@
+name: Last Colony 3D preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'engine/openmw/**'
+      - 'tools/generate-preview.py'
+      - 'tests/test_preview.py'
+      - '.github/workflows/preview-3d.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and generate original preview content
+        run: |
+          python3 tests/test_preview.py
+          python3 tools/generate-preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: last-colony-editor-preview
+          path: build/preview/data
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies using pinned engine recipe
+        working-directory: engine/openmw
+        run: sudo bash CI/install_debian_deps.sh gcc openmw-deps openmw-deps-dynamic
+      - name: Configure
+        run: |
+          python3 tools/build-openmw.py --configure-only --cmake-arg=-DBUILD_ESMTOOL=ON --cmake-arg=-DOPENMW_USE_SYSTEM_RECASTNAVIGATION=ON --cmake-arg=-DUSE_SYSTEM_TINYXML=ON
+      - name: Build reader and verify actual OpenMW parsing
+        run: |
+          cmake --build build/openmw --target esmtool --parallel 2
+          python3 tools/generate-preview.py
+          build/openmw/esmtool dump build/preview/data/lastcolony-preview.omwgame
+      - name: Build engine and editor
+        run: cmake --build build/openmw --target openmw openmw-cs --parallel 2
