@@ -1,6 +1,7 @@
-# Third-party art: obtain from the original author, never commit raw assets.
+# Do not commit third-party art archives (including old prototype assets).
 assets/wildcamp/
 WildCamp*.zip
 wildcamp.zip
 /build/
 /tools/__pycache__/
+/tests/__pycache__/

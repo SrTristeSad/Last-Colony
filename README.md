@@ -1,27 +1,42 @@
-# Last Colony — migração 3D
+# Last Colony — RPG de sobrevivência 3D
 
-RPG de sobrevivência e simulação urbana em C++ e Lua. OpenMW é o único motor de execução. O código de referência do 3DWorld fornece geração procedural de cidades/casas; OpenRW fornece trânsito e veículos. Nenhum mapa ou asset comercial de Morrowind ou GTA III será usado.
+Simulação urbana e RPG de sobrevivência em C++ e Lua. OpenMW é o único motor de execução. Adaptamos o 3DWorld para geração de cidades e casas, e o OpenRW para trânsito e veículos. Não usamos mapas ou assets comerciais de Morrowind ou GTA III.
 
 ## Código-fonte
+
 ```sh
 git clone https://github.com/SrTristeSad/Last-Colony.git
 cd Last-Colony
 ```
-A importação de fontes fixadas é feita pelo workflow [Import pinned 3D sources](https://github.com/SrTristeSad/Last-Colony/actions/workflows/vendor-sources.yml). Após sua conclusão, engine/openmw contém uma cópia direta do motor, e vendor/ contém fontes selecionadas dos doadores. Se ainda não importadas, execute `git submodule update --init --recursive engine/openmw` para compilar a referência do OpenMW, ou rode `bash tools/vendor-sources.sh` em um checkout limpo com submódulos não inicializados para preparar a importação local.
 
-Os submódulos upstream/ permanecem como referências opcionais. Modelos, texturas, sons e binários dos doadores não são importados automaticamente. As cópias dos doadores não são motores integrados nem projetos completos para compilação.
+O motor OpenMW está diretamente em `engine/openmw/`. As fontes selecionadas dos doadores estão em `vendor/3DWorld/` e `vendor/OpenRW/`. Os submódulos em `upstream/` são referências opcionais para o trabalho de adaptação, não dependências de compilação da base.
 
 ## Compilar a base
+
 Instale Python 3, CMake 3.28+, compilador C++20 e as dependências do [OpenMW](https://wiki.openmw.org/index.php?title=Development_Environment_Setup).
 
 ```sh
 python tools/build-openmw.py --jobs 2
 ```
 
-O script compila a base e o editor OpenMW-CS, não um Last Colony jogável. O conteúdo independente e os adaptadores ainda precisam ser implementados.
+## Testes e conteúdo experimental
 
-- [Arquitetura da migração](docs/3d-migration.md).
-- [Protótipo 2.5D preservado](https://github.com/SrTristeSad/Last-Colony/tree/legacy-2d).
-- [Procedência das fontes](docs/source-import.md).
+```sh
+python tests/test_preview.py
+python tests/test_3dworld_bridge.py
+cmake -S native/traffic -B build/traffic
+cmake --build build/traffic
+ctest --test-dir build/traffic --output-on-failure
+```
 
-Compilação e execução gráfica ainda não verificadas.
+- [Arquitetura e migração](docs/3d-migration.md)
+- [Cenário de teste original](docs/first-preview.md)
+- [Integração 3DWorld](docs/3dworld-bridge.md)
+- [Núcleo de trânsito e preview](docs/traffic-core.md)
+- [Procedência das fontes](docs/source-import.md)
+
+## Estado
+
+A main contém apenas o desenvolvimento 3D. O leitor do OpenMW validou o primeiro cenário original, e existem testes do núcleo de trânsito. O motor integrado, a geração de uma cidade real, os veículos com física e o personagem jogável ainda precisam de validação ou implementação. O projeto ainda não é um jogo 3D jogável independente.
+
+O protótipo antigo em LÖVE/Lua permanece completo na [branch legacy-2d](https://github.com/SrTristeSad/Last-Colony/tree/legacy-2d), sem misturar sua execução ou testes com a main.
