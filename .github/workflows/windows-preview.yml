@@ -1,0 +1,90 @@
+name: Last Colony Windows portable
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-preview.yml'
+      - 'tools/package-windows-preview.ps1'
+      - 'tools/Play-Last-Colony.bat'
+permissions:
+  contents: read
+concurrency:
+  group: lc-windows-preview
+  cancel-in-progress: false
+jobs:
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read pinned dependency versions
+        shell: bash
+        run: |
+          sed '/^\s*#/d; /^\s*$/d' engine/openmw/CI/deps_versions.msvc.sh >> "$GITHUB_ENV"
+      - name: Fetch verified upstream dependency archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force deps | Out-Null
+          Push-Location deps
+          $manifest = "vcpkg-x64-windows-2022-$env:VCPKG_TAG-manifest.txt"
+          curl.exe --fail --retry 3 -L -o $manifest "https://gitlab.com/OpenMW/openmw-deps/-/raw/main/windows/$manifest"
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency manifest download failed' }
+          $lines = Get-Content $manifest
+          $hash, $file = $lines[1] -split '\s+', 2
+          $file = $file.Trim()
+          curl.exe --fail --retry 3 -L -o $file $lines[0]
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency archive download failed' }
+          if ((Get-FileHash $file -Algorithm SHA512).Hash -ne $hash) { throw 'Dependency checksum mismatch' }
+          7z x -y "-ovcpkg-x64-windows-2022-$env:VCPKG_TAG" $file
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency extraction failed' }
+          Pop-Location
+          "LC_VCPKG=$((Resolve-Path "deps/vcpkg-x64-windows-2022-$env:VCPKG_TAG").Path)" >> $env:GITHUB_ENV
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Configure modified engine (runtime only)
+        shell: pwsh
+        run: |
+          $deps = "$env:LC_VCPKG/installed/x64-windows"
+          cmake -S engine/openmw -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Release `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:LC_VCPKG/scripts/buildsystems/vcpkg.cmake" `
+            "-DLuaJit_INCLUDE_DIR=$deps/include/luajit" "-DLuaJit_LIBRARY=$deps/lib/lua51.lib" `
+            -DBUILD_OPENMW=ON -DBUILD_OPENCS=OFF -DBUILD_LAUNCHER=OFF -DBUILD_WIZARD=OFF `
+            -DBUILD_MWINIIMPORTER=OFF -DBUILD_ESSIMPORTER=OFF -DBUILD_BSATOOL=OFF `
+            -DBUILD_ESMTOOL=OFF -DBUILD_NIFTEST=OFF -DBUILD_NAVMESHTOOL=OFF -DBUILD_BULLETOBJECTTOOL=OFF `
+            -DBUILD_BENCHMARKS=OFF -DBUILD_COMPONENTS_TESTS=OFF -DBUILD_OPENMW_TESTS=OFF `
+            -DBUILD_OPENCS_TESTS=OFF -DOPENMW_LOCAL_INSTALL=ON -DOPENMW_LTO_BUILD=OFF `
+            -DOPENMW_USE_SYSTEM_SQLITE3=OFF -DOPENMW_USE_SYSTEM_YAML_CPP=OFF
+          if ($LASTEXITCODE -ne 0) { throw 'CMake configuration failed' }
+      - name: Build Windows runtime
+        run: cmake --build build/windows --parallel 2
+      - name: Generate and validate original game data
+        run: |
+          python tests/test_startup.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/generate-startup.py --output build/windows-data
+      - name: Assemble portable folder
+        shell: pwsh
+        run: ./tools/package-windows-preview.ps1 -BuildDir build/windows -DataDir build/windows-data -VcpkgRoot "$env:LC_VCPKG" -OutputDir build/LastColony
+      - name: Upload portable Windows x64 preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: Last-Colony-Windows-x64
+          path: build/LastColony/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Last-Colony-Windows-build-logs
+          path: |
+            build/windows/CMakeCache.txt
+            build/windows/CMakeFiles/CMakeConfigureLog.yaml
+            build/windows/.ninja_log
+          if-no-files-found: ignore
