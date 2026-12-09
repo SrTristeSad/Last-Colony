@@ -1,7 +1,7 @@
 """Extract original static placements from the generated ESM3 test master.
 
 Diagnostic only, not a general ESM parser. Coordinates are engine units.
-Stationary ACTI refs are included; known portable MISC/CONT refs are validated but excluded.
+Stationary ACTI refs are included; known MISC/CONT/NPC refs are validated but excluded.
 Reject unknown refs, rotations and unsupported layouts instead of guessing.
 """
 import argparse
@@ -43,7 +43,7 @@ def placements(master):
             if name in models or name in interactive:
                 raise ValueError("Duplicate static ID")
             models[name]=model
-        elif tag in (b"MISC",b"CONT"):
+        elif tag in (b"MISC",b"CONT",b"NPC_"):
             name=string(dict(chunks(body,8))[b"NAME"])
             if name in interactive or name in models:
                 raise ValueError("Duplicate interactive ID")

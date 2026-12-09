@@ -63,7 +63,7 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(counts[b"GLOB"],10)
             self.assertEqual(counts[b"SKIL"],27)
             self.assertEqual(counts[b"MGEF"],143)
-            self.assertEqual(counts[b"NPC_"],1)
+            self.assertEqual(counts[b"NPC_"],3)
             self.assertEqual(counts[b"CELL"],1)
             self.assertEqual(counts[b"MISC"],4)
             self.assertEqual(counts[b"ACTI"],1)
@@ -151,9 +151,10 @@ class StartupTests(unittest.TestCase):
                      for tag,raw in records if tag in (b"STAT",b"ACTI")}
             cell=next(fields(raw) for tag,raw in records if tag==b"CELL")
             refs=[n.rstrip(b"\0").decode() for n in cell[b"NAME"][1:]]
-            self.assertEqual(set(refs),set(statics)|{name for name,_ in startup.loot.PLACEMENTS})
+            placed=startup.loot.PLACEMENTS+startup.infected.PLACEMENTS
+            self.assertEqual(set(refs),set(statics)|{name for name,_ in placed})
             self.assertEqual(len(refs),len(set(refs)))
-            self.assertEqual(len(refs),9+len(objects)+len(startup.loot.PLACEMENTS))
+            self.assertEqual(len(refs),9+len(objects)+len(placed))
             for name in by_id:
                 modl=statics[name][b"MODL"][0].rstrip(b"\0").decode()
                 self.assertTrue((out/"meshes"/modl).is_file())
@@ -221,6 +222,25 @@ class StartupTests(unittest.TestCase):
             recipe=(out/"scripts"/"lastcolony"/"crafting.lua").read_text()
             ids=set(re.findall(r"'(lc_[a-z_]+)'",recipe))
             self.assertEqual(ids, {i[0] for i in startup.loot.ITEMS})
+
+    def test_infected_records(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)
+            startup.generate(out)
+            recs=list(startup.payload_records((out/startup.GAME).read_bytes()))
+            npcs={fields(raw)[b"NAME"][0][:-1].decode():fields(raw) for tag,raw in recs if tag==b"NPC_"}
+            self.assertEqual(set(npcs),{"player"}|{name for name,_ in startup.infected.PLACEMENTS})
+            for name,pos in startup.infected.PLACEMENTS:
+                npc=npcs[name]
+                self.assertEqual(npc[b"RNAM"][0],b"lc_human\0")
+                self.assertEqual(npc[b"CNAM"][0],b"lc_survivor\0")
+                self.assertEqual(len(npc[b"NPDT"][0]),52)
+                self.assertEqual(struct.unpack("<H3B3xi",npc[b"AIDT"][0]),(0,0,0,0,0))
+                self.assertGreater(pos[2],0)
+            cfg=(out/startup.SCRIPT_LIST).read_text()
+            self.assertIn("NPC: scripts/lastcolony/infected-controller.lua",cfg)
+            for filename in ("infected-controller.lua","infected-brain.lua"):
+                self.assertTrue((out/"scripts"/"lastcolony"/filename).is_file())
 
     def test_collision_manifest(self):
         spec=importlib.util.spec_from_file_location("manifest",ROOT/"tools/export-collision-fixture.py")

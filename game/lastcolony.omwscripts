@@ -1,3 +1,4 @@
 # Last Colony original experimental mechanics.
 GLOBAL: scripts/lastcolony/crafting-global.lua
 PLAYER: scripts/lastcolony/crafting-player.lua
+NPC: scripts/lastcolony/infected-controller.lua

@@ -106,8 +106,8 @@ def generate(out):
         records.append(record("CONT",payload))
     return records
 
-def append_refs(cell_body,first_ref):
-    for i,(name,pos) in enumerate(PLACEMENTS,first_ref):
+def append_refs(cell_body,first_ref,placements=PLACEMENTS):
+    for i,(name,pos) in enumerate(placements,first_ref):
         cell_body+=sub("FRMR",struct.pack("<I",i))+sub("NAME",cstr(name))
         cell_body+=sub("DATA",struct.pack("<6f",*(v*preview.UNITS_PER_METRE for v in pos),0,0,0))
     return record("CELL",cell_body)
