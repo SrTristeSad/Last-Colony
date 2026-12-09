@@ -9,3 +9,4 @@ GLOBAL: scripts/lastcolony/melee-global.lua
 PLAYER: scripts/lastcolony/melee-player.lua
 GLOBAL: scripts/lastcolony/firearm-global.lua
 GLOBAL: scripts/lastcolony/encounters-global.lua
+GLOBAL: scripts/lastcolony/population-global.lua
