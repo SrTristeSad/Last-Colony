@@ -1,0 +1,18 @@
+name: 3DWorld bridge checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/patch-3dworld-export.py'
+      - 'tools/import-3dworld.py'
+      - 'tests/test_3dworld_bridge.py'
+      - '.github/workflows/3dworld-bridge.yml'
+permissions:
+  contents: read
+jobs:
+  bridge:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test_3dworld_bridge.py
