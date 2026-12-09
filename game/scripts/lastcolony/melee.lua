@@ -3,8 +3,8 @@
 local M={}
 M.units=69.99125109
 M.weapons={
-    lc_knife={damage=14,range=1.8,interval=.65,wear=1},
-    lc_axe={damage=24,range=2.1,interval=1.1,wear=2},
+    lc_knife={damage=14,range=1.8,interval=.65,wear=1,windup=.18,gesture='knife'},
+    lc_axe={damage=24,range=2.1,interval=1.1,wear=2,windup=.32,gesture='axe'},
 }
 M.bite={damage=8,range=1.8,windup=.45,interval=1.5}
 function M.infected(id)

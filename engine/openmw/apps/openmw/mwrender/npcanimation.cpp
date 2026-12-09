@@ -462,6 +462,7 @@ namespace MWRender
     {
         mLcJoints = {};
         mLcGait.reset();
+        mLcGesture.reset();
         mLcHasPosition = false;
         clearAnimSources();
         for (size_t i = 0; i < ESM::PRT_Count; i++)
@@ -755,6 +756,12 @@ namespace MWRender
             Log(Debug::Warning) << "Last Colony: preview camera node not found";
     }
 
+    void NpcAnimation::playLastColonyGesture(std::string_view name)
+    {
+        if (mNpc->mRace == ESM::RefId::stringRefId("lc_human"))
+            mLcGesture.start(name);
+    }
+
     void NpcAnimation::updateLcGait(float seconds)
     {
         double travelled = 0.;
@@ -772,7 +779,9 @@ namespace MWRender
         else if (!mPtr.isInCell())
             mLcHasPosition = false;
 
-        const auto p = mLcGait.advance(travelled, seconds, mViewMode == VM_FirstPerson);
+        const bool first = mViewMode == VM_FirstPerson;
+        mLcGesture.advance(seconds);
+        const auto p = mLcGesture.apply(mLcGait.advance(travelled, seconds, first), first);
         for (std::size_t i = 0; i < mLcJoints.size(); ++i)
         {
             auto& joint = mLcJoints[i];
@@ -1239,6 +1248,7 @@ namespace MWRender
     {
         mLcHasPosition = false;
         mLcGait.reset();
+        mLcGesture.reset();
         Animation::updatePtr(updated);
         mHeadAnimationTime->updatePtr(updated);
     }

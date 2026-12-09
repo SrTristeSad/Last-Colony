@@ -8,10 +8,12 @@ local nearby=require('openmw.nearby')
 local util=require('openmw.util')
 local I=require('openmw.interfaces')
 local ui=require('openmw.ui')
+local animation=require('openmw.animation')
 local rules=require('scripts.lastcolony.melee')
 local held=false
 local overridden=false
 local previous=nil
+local pending=nil
 
 local function override(value)
     if value~=overridden then
@@ -29,15 +31,26 @@ local function onFrame()
     local down=input.getBooleanActionValue('Use')
     local pressed=down and not held
     held=down
-    if not profile or not pressed or core.isWorldPaused() or I.UI.getMode()
-        or types.Actor.isDead(obj) or camera.getMode()~=camera.MODE.FirstPerson then return end
+    if not profile or I.UI.getMode() or types.Actor.isDead(obj)
+        or camera.getMode()~=camera.MODE.FirstPerson then pending=nil; return end
+    if core.isWorldPaused() then return end
     local now=core.getSimulationTime()
     local condition=types.Item.itemData(weapon).condition
-    if not rules.canSwing(weapon.recordId,condition,now,previous) then
-        if condition and condition<=0 then ui.showMessage('Weapon needs repair.') end
+    if pending and (pending.weapon~=weapon or now<pending.started) then pending=nil end
+    if not pending then
+        if not pressed then return end
+        if not rules.canSwing(weapon.recordId,condition,now,previous) then
+            if condition and condition<=0 then ui.showMessage('Weapon needs repair.') end
+            return
+        end
+        previous=now
+        pending={weapon=weapon,started=now,impact=now+profile.windup}
+        animation.playLastColonyGesture(self,profile.gesture)
         return
     end
-    previous=now
+    if now<pending.impact then return end
+    pending=nil
+    if not condition or condition<=0 then return end
     local yaw=camera.getYaw()+camera.getExtraYaw()
     local pitch=camera.getPitch()+camera.getExtraPitch()
     local direction=util.transform.rotateZ(yaw):apply(
@@ -67,5 +80,5 @@ local function bitten(data)
     ui.showMessage('Infected hit you.')
 end
 return {engineHandlers={onFrame=onFrame,onLoad=function()
-    held=false; previous=nil; override(false)
+    held=false; previous=nil; pending=nil; override(false)
 end},eventHandlers={LastColonyBite=bitten}}

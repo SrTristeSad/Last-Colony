@@ -6,6 +6,7 @@ local util = require('openmw.util')
 local I = require('openmw.interfaces')
 local brain = require('scripts.lastcolony.infected-brain')
 local melee = require('scripts.lastcolony.melee')
+local animation = require('openmw.animation')
 
 local units=69.99125109
 local interval=.25
@@ -50,8 +51,11 @@ local function onUpdate(dt)
     end
     local canBite=obs.alive and obs.visible and player~=nil
         and melee.validRange(obj.position,player.position,melee.bite.range)
+    local preparing=bite.windup~=nil
     if melee.stepBite(bite,step,canBite) then
         player:sendEvent('LastColonyBite',{attacker=obj})
+    elseif not preparing and bite.windup~=nil then
+        animation.playLastColonyGesture(self,'bite')
     end
     local action=brain.step(state,obs,step)
     if action and action.kind=='stop' then

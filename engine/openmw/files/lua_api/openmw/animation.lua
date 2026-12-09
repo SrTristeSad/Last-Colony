@@ -283,3 +283,9 @@
 
 
 return nil
+
+--- Request a Last Colony preview rig gesture (knife, axe, bite). Self only.
+-- No health or inventory changes; other actors ignore the request.
+-- @function [parent=#animation] playLastColonyGesture
+-- @param openmw.core#GameObject actor
+-- @param #string name

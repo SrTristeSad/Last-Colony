@@ -231,6 +231,17 @@ namespace MWLua
                 forceLoop || animation->isLoopingAnimation(lowerGroup));
         };
 
+        // Queue render-state changes on the engine's synchronized action path.
+        api["playLastColonyGesture"] = [context](const SelfObject& object, const std::string& name) {
+            if (name != "knife" && name != "axe" && name != "bite")
+                throw std::runtime_error("Unknown Last Colony gesture");
+            context.mLuaManager->addAction(
+                [object = Object(object), name] {
+                    getMutableAnimationOrThrow(object)->playLastColonyGesture(name);
+                },
+                "lastColonyGestureAction");
+        };
+
         api["hasGroup"] = [](const LObject& object, std::string_view groupname) -> bool {
             const MWRender::Animation* anim = getConstAnimationOrThrow(object);
             return anim->hasAnimation(groupname);

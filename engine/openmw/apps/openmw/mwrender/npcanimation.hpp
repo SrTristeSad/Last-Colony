@@ -90,6 +90,7 @@ namespace MWRender
         };
         std::array<LcJoint, lc::actor::Count> mLcJoints{};
         lc::actor::Gait mLcGait;
+        lc::actor::Gesture mLcGesture;
         osg::Vec3f mLcPreviousPosition;
         bool mLcHasPosition{};
         void bindLcJoints();
@@ -148,6 +149,7 @@ namespace MWRender
         void setWeaponGroup(const std::string& group, bool relativeDuration) override;
 
         osg::Vec3f runAnimation(float timepassed) override;
+        void playLastColonyGesture(std::string_view name) override;
 
         /// A relative factor (0-1) that decides if and how much the skeleton should be pitched
         /// to indicate the facing orientation of the character.

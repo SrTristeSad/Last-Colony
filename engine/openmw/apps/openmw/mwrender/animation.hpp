@@ -449,6 +449,8 @@ namespace MWRender
         float getVelocity(std::string_view groupname) const;
 
         virtual osg::Vec3f runAnimation(float duration);
+        // Optional original Last Colony procedural upper-body gesture.
+        virtual void playLastColonyGesture(std::string_view) {}
 
         void setLoopingEnabled(std::string_view groupname, bool enabled);
 

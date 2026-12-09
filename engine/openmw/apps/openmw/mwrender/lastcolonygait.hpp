@@ -27,6 +27,77 @@ namespace lc::actor
         double bob{}; // metres, visual only
     };
 
+    // Upper-body one-shot gestures layered over locomotion. No root motion.
+    class Gesture
+    {
+        enum class Kind { None, Knife, Axe, Bite };
+        Kind mKind{Kind::None};
+        double mTime{};
+        double duration() const
+        {
+            switch (mKind)
+            {
+                case Kind::Knife: return .58;
+                case Kind::Axe: return .95;
+                case Kind::Bite: return .85;
+                default: return 0.;
+            }
+        }
+        static double smooth(double t)
+        {
+            t=std::clamp(t,0.,1.);
+            return t*t*(3.-2.*t);
+        }
+    public:
+        void reset() { *this=Gesture{}; }
+        bool start(std::string_view name)
+        {
+            Kind kind=Kind::None;
+            if(name=="knife") kind=Kind::Knife;
+            else if(name=="axe") kind=Kind::Axe;
+            else if(name=="bite") kind=Kind::Bite;
+            if(kind==Kind::None) return false;
+            mKind=kind;
+            mTime=0.;
+            return true;
+        }
+        bool active() const { return mKind!=Kind::None; }
+        void advance(double seconds)
+        {
+            if(!active()||!std::isfinite(seconds)||seconds<=0.) return;
+            mTime+=seconds;
+            if(mTime>=duration()) reset();
+        }
+        Pose apply(Pose p,bool firstPerson) const
+        {
+            if(!active()) return p;
+            const double impact=mKind==Kind::Knife?.18:(mKind==Kind::Axe?.32:.45);
+            const double ready=impact*.60;
+            const double weight=mTime<ready?smooth(mTime/ready):
+                (mTime<=impact?1.:1.-smooth((mTime-impact)/(duration()-impact)));
+            const double stroke=smooth((mTime-ready)/(impact-ready));
+            auto blend=[&](Joint j,double angle) { p.pitch[j]+=(angle-p.pitch[j])*weight; };
+            if(mKind==Kind::Bite)
+            {
+                blend(LeftArm,.95+stroke*.4);
+                blend(RightArm,.95+stroke*.4);
+                blend(LeftElbow,.35);
+                blend(RightElbow,.35);
+                if(!firstPerson) blend(Spine,-.18*stroke);
+            }
+            else
+            {
+                const bool axe=mKind==Kind::Axe;
+                blend(RightArm,(axe?2.30:1.75)-(axe?1.65:1.05)*stroke);
+                blend(RightElbow,.75-.50*stroke);
+                blend(LeftArm,.65+.20*stroke);
+                blend(LeftElbow,.42);
+                if(!firstPerson) blend(Spine,-.13*stroke);
+            }
+            return p;
+        }
+    };
+
     // Measured-distance locomotion. Never supplies root motion to the engine.
     class Gait
     {
