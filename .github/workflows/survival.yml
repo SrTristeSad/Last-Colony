@@ -1,0 +1,24 @@
+name: Survival checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'game/**'
+      - 'tests/test_survival.lua'
+      - '.github/workflows/survival.yml'
+permissions:
+  contents: read
+jobs:
+  survival:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LuaJIT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit
+      - name: Test needs, climate and item use
+        run: |
+          luajit -b game/scripts/lastcolony/survival-player.lua /tmp/lc-survival.luac
+          luajit tests/test_survival.lua

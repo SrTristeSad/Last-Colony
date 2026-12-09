@@ -65,7 +65,8 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(counts[b"MGEF"],143)
             self.assertEqual(counts[b"NPC_"],3)
             self.assertEqual(counts[b"CELL"],1)
-            self.assertEqual(counts[b"MISC"],4)
+            self.assertEqual(counts[b"MISC"],6)
+            self.assertEqual(counts[b"CLOT"],3)
             self.assertEqual(counts[b"ACTI"],1)
             self.assertEqual(counts[b"CONT"],2)
             gmsts={fields(raw)[b"NAME"][0].rstrip(b"\0"):fields(raw) for tag,raw in recs if tag==b"GMST"}
@@ -151,7 +152,7 @@ class StartupTests(unittest.TestCase):
                      for tag,raw in records if tag in (b"STAT",b"ACTI")}
             cell=next(fields(raw) for tag,raw in records if tag==b"CELL")
             refs=[n.rstrip(b"\0").decode() for n in cell[b"NAME"][1:]]
-            placed=startup.loot.PLACEMENTS+startup.infected.PLACEMENTS
+            placed=startup.loot.PLACEMENTS+startup.infected.PLACEMENTS+startup.survival.PLACEMENTS
             self.assertEqual(set(refs),set(statics)|{name for name,_ in placed})
             self.assertEqual(len(refs),len(set(refs)))
             self.assertEqual(len(refs),9+len(objects)+len(placed))
@@ -174,7 +175,7 @@ class StartupTests(unittest.TestCase):
                    for tag,raw in records if tag==b"MISC"}
             containers={fields(raw)[b"NAME"][0].rstrip(b"\0").decode():fields(raw)
                         for tag,raw in records if tag==b"CONT"}
-            self.assertEqual(set(items),{item[0] for item in startup.loot.ITEMS})
+            self.assertEqual(set(items),{item[0] for item in startup.loot.ITEMS}|{item[0] for item in startup.survival.ITEMS if item[4] is None})
             for item,data in items.items():
                 weight,value,flags=struct.unpack("<fii",data[b"MCDT"][0])
                 self.assertGreater(weight,0)
@@ -222,6 +223,29 @@ class StartupTests(unittest.TestCase):
             recipe=(out/"scripts"/"lastcolony"/"crafting.lua").read_text()
             ids=set(re.findall(r"'(lc_[a-z_]+)'",recipe))
             self.assertEqual(ids, {i[0] for i in startup.loot.ITEMS})
+
+    def test_survival_records(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)
+            startup.generate(out)
+            recs=list(startup.payload_records((out/startup.GAME).read_bytes()))
+            objects={fields(raw)[b"NAME"][0][:-1].decode():(tag,fields(raw))
+                     for tag,raw in recs if tag in (b"MISC",b"CLOT")}
+            for name,label,weight,value,kind,color,boxes in startup.survival.ITEMS:
+                tag,fields_=objects[name]
+                self.assertEqual(tag,b"MISC" if kind is None else b"CLOT")
+                self.assertTrue((out/"meshes"/fields_[b"MODL"][0][:-1].decode()).is_file())
+                self.assertTrue((out/"icons"/fields_[b"ITEX"][0][:-1].decode()).is_file())
+                if kind is not None:
+                    t,w,v,e=struct.unpack("<ifHH",fields_[b"CTDT"][0])
+                    self.assertEqual((t,v,e),(kind,value,0))
+                    self.assertAlmostEqual(w,weight,places=5)
+            catalog=(out/"scripts"/"lastcolony"/"survival-catalog.lua").read_text()
+            self.assertEqual(set(re.findall(r"\b(lc_[a-z_]+)\s*=",catalog)),
+                {i[0] for i in startup.survival.ITEMS})
+            cfg=(out/startup.SCRIPT_LIST).read_text()
+            self.assertIn("GLOBAL: scripts/lastcolony/survival-global.lua",cfg)
+            self.assertIn("PLAYER: scripts/lastcolony/survival-player.lua",cfg)
 
     def test_infected_records(self):
         with tempfile.TemporaryDirectory() as d:

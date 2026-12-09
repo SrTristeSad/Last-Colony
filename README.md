@@ -38,6 +38,6 @@ ctest --test-dir build/traffic --output-on-failure
 
 ## Estado
 
-A main contém apenas o desenvolvimento 3D. O leitor do OpenMW validou o primeiro cenário original, e existem testes do núcleo de trânsito. O motor integrado, a geração de uma cidade real, os veículos com física e o personagem jogável ainda precisam de validação ou implementação. O projeto ainda não é um jogo 3D jogável independente.
+A main contém apenas o desenvolvimento 3D. O leitor do OpenMW validou o primeiro cenário original, e existem testes do núcleo de trânsito. O primeiro teste gráfico integrado (run 48237832929) passou com movimento do personagem. Ainda não há pacote executável Windows nem validação completa das mecânicas. A cidade real e os veículos com física ainda precisam de implementação. Os módulos experimentais de sobrevivência reaproveitam código do BasicNeeds e Zara, com procedência e licenças em vendor/ e docs/startup.md.
 
 O protótipo antigo em LÖVE/Lua permanece completo na [branch legacy-2d](https://github.com/SrTristeSad/Last-Colony/tree/legacy-2d), sem misturar sua execução ou testes com a main.

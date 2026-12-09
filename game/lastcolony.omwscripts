@@ -2,3 +2,5 @@
 GLOBAL: scripts/lastcolony/crafting-global.lua
 PLAYER: scripts/lastcolony/crafting-player.lua
 NPC: scripts/lastcolony/infected-controller.lua
+GLOBAL: scripts/lastcolony/survival-global.lua
+PLAYER: scripts/lastcolony/survival-player.lua

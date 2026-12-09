@@ -24,6 +24,7 @@ traffic=load_module("generate-traffic-demo")
 actor=load_module("generate-humanoid")
 loot=load_module("generate-loot")
 infected=load_module("generate-infected")
+survival=load_module("generate-survival")
 sub,record,cstr=preview.sub,preview.record,preview.cstr
 GAME="lastcolony-startup.omwgame"
 SCRIPT_LIST="lastcolony.omwscripts"
@@ -129,8 +130,9 @@ def generate(out):
     converted=[workbench(raw) for raw in statics]
     if sum(raw[:4]==b"ACTI" for raw in converted)!=1:
         raise ValueError("Expected exactly one original workbench counter")
-    body=base+loot.generate(out)+infected.records()+converted+[
-        loot.append_refs(cells[0][16:],len(statics)+1,loot.PLACEMENTS+infected.PLACEMENTS)]
+    body=base+loot.generate(out)+survival.generate(out)+infected.records()+converted+[
+        loot.append_refs(cells[0][16:],len(statics)+1,
+            loot.PLACEMENTS+infected.PLACEMENTS+survival.PLACEMENTS)]
     install_scripts(out)
     header=struct.pack("<fI32s256sI",1.3,1,b"Last Colony",b"Original startup compatibility fixture",len(body))
     (out/GAME).write_bytes(record("TES3",sub("HEDR",header))+b"".join(body))

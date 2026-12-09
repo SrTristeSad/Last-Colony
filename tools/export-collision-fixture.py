@@ -43,7 +43,7 @@ def placements(master):
             if name in models or name in interactive:
                 raise ValueError("Duplicate static ID")
             models[name]=model
-        elif tag in (b"MISC",b"CONT",b"NPC_"):
+        elif tag in (b"MISC",b"CONT",b"NPC_",b"CLOT"):
             name=string(dict(chunks(body,8))[b"NAME"])
             if name in interactive or name in models:
                 raise ValueError("Duplicate interactive ID")
