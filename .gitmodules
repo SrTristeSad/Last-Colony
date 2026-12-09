@@ -1,6 +1,3 @@
-[submodule "engine/openmw"]
-	path = engine/openmw
-	url = https://github.com/OpenMW/openmw.git
 [submodule "upstream/3DWorld"]
 	path = upstream/3DWorld
 	url = https://github.com/fegennari/3DWorld.git
