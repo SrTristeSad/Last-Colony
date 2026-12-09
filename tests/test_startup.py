@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 import struct
 import math
+import json
 import re
 import tempfile
 import unittest
@@ -120,6 +121,44 @@ class StartupTests(unittest.TestCase):
             self.assertAlmostEqual(max(values[0::3])/scale,.32,places=5)
             self.assertAlmostEqual(min(values[2::3]),0,places=5)
             self.assertAlmostEqual(max(values[2::3])/scale,1.8,places=5)
+    def test_neighborhood(self):
+        objects=startup.traffic.original_neighborhood()
+        by_id={name:(mesh,pos,color) for name,mesh,pos,color in objects}
+        self.assertEqual(len(by_id),len(objects))
+        self.assertGreaterEqual(len(objects),60)
+        self.assertLess(len(objects),100)
+        for house in ("house_a","house_b"):
+            for name in ("roof_left","roof_right","front_left_sill","door_lintel",
+                         "table_top","partition","floor","path"):
+                self.assertIn("lc_demo_"+house+"_"+name,by_id)
+        # Paths and front openings align, with no building overlapping a road.
+        for name,(mesh,pos,_) in by_id.items():
+            vertices,_=mesh
+            self.assertTrue(startup.preview.face_normals(mesh))
+            if name.startswith("lc_demo_house_"):
+                self.assertGreaterEqual(min(v[1]+pos[1] for v in vertices),6)
+                self.assertLessEqual(max(v[0]+pos[0] for v in vertices),54)
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)
+            startup.generate(out)
+            records=list(startup.payload_records((out/startup.GAME).read_bytes()))
+            statics={fields(raw)[b"NAME"][0].rstrip(b"\0").decode():fields(raw)
+                     for tag,raw in records if tag==b"STAT"}
+            cell=next(fields(raw) for tag,raw in records if tag==b"CELL")
+            refs=[n.rstrip(b"\0").decode() for n in cell[b"NAME"][1:]]
+            self.assertEqual(set(refs),set(statics))
+            self.assertEqual(len(refs),len(set(refs)))
+            self.assertEqual(len(refs),9+len(objects))
+            for name in by_id:
+                modl=statics[name][b"MODL"][0].rstrip(b"\0").decode()
+                self.assertTrue((out/"meshes"/modl).is_file())
+            graph=json.loads((out/"lastcolony-traffic.json").read_text())
+            self.assertEqual(len(graph["nodes"]),4)
+            self.assertEqual(len(graph["edges"]),4)
+            self.assertTrue(all(e["width_m"]==8 and abs(e["length_m"]-60)<1e-6
+                                for e in graph["edges"]))
+            self.assertTrue(all(e["id"].startswith("lc_d_road_") for e in graph["edges"]))
+
     def test_ellipsoid_smooth_normals(self):
         center=(.2,-.1,.3)
         radii=(.1,.2,.3)

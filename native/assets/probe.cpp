@@ -217,11 +217,15 @@ int main(int argc,char** argv)
             std::cout<<"Loaded "<<e.path().filename().string()<<": "
                      <<triangles.mesh.getNumTriangles()<<" triangles; normals OK\n";
         }
-        require(count>=16,"Expected startup assets");
+        require(count>=70,"Expected original neighborhood assets");
         auto road=load(root/"donor"/"lc_d_road_0_0_0.dae");
         bounds(*road,{0,0,-.12},{52,8,0},"road");
         auto ground=load(root/"donor"/"lc_d_floor_0_0_0.dae");
         bounds(*ground,{0,0,0},{84,84,.23},"ground");
+        auto roof=load(root/"demo"/"lc_demo_house_a_roof_left.dae");
+        bounds(*roof,{-.25,-.25,0},{4,6.25,1.82},"pitched roof");
+        auto sidewalk=load(root/"demo"/"lc_demo_walk_south_inner.dae");
+        bounds(*sidewalk,{0,0,0},{52,2,.16},"sidewalk");
         actor(*load(root/"actors"/"survivor.dae"),false);
         actor(*load(root/"actors"/"survivor-first.dae"),true);
         // Alternate small and large XML files to exercise the same DOM

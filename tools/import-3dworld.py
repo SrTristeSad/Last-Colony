@@ -103,7 +103,7 @@ def write_native_graph(path, graph):
             for p in points:
                 f.write(" ".join(format(v,".12g") for v in p)+"\n")
 
-def convert(paths, out, scale, origin):
+def convert(paths, out, scale, origin, *, extra_statics=()):
     if not math.isfinite(scale) or scale<=0 or not all(math.isfinite(x) for x in origin):
         raise ValueError("Scale and origin must be finite, scale positive")
     out=Path(out)
@@ -151,6 +151,21 @@ def convert(paths, out, scale, origin):
         records.append(preview.record("STAT",preview.sub("NAME",preview.cstr(name))+preview.sub("MODL",preview.cstr("lastcolony/donor/"+name+".dae"))))
         refs.append((name,low))
     if not refs: raise ValueError("No usable donor geometry")
+    # Optional original, metre-based scene pieces. They are not donor rows
+    # and must not enter the traffic graph. Real donor imports use none.
+    originals=out/"meshes"/"lastcolony"/"demo"
+    for name,mesh,pos,color in extra_statics:
+        if (not name.startswith("lc_demo_") or not name.isascii()
+                or not name.replace("_","").isalnum() or name in ids):
+            raise ValueError("Invalid or duplicate original static ID: "+name)
+        if len(pos)!=3 or not all(math.isfinite(v) for v in pos):
+            raise ValueError("Invalid original static placement")
+        ids.add(name)
+        originals.mkdir(parents=True,exist_ok=True)
+        (originals/(name+".dae")).write_text(preview.dae(mesh,color),encoding="utf-8")
+        records.append(preview.record("STAT",preview.sub("NAME",preview.cstr(name))
+            +preview.sub("MODL",preview.cstr("lastcolony/demo/"+name+".dae"))))
+        refs.append((name,pos))
     cell=preview.sub("NAME",preview.cstr("LC Donor Geometry"))
     cell+=preview.sub("DATA",struct.pack("<iii",1,0,0))
     cell+=preview.sub("AMBI",struct.pack("<IIIf",0x00909090,0x00ffffff,0x00606060,0.0))
