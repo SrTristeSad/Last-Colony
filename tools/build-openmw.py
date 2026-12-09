@@ -18,7 +18,7 @@ def main():
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     if not (SOURCE / "CMakeLists.txt").is_file():
-        parser.error("OpenMW missing. Run git submodule update --init --recursive engine/openmw")
+        parser.error("OpenMW source missing. Clone the current Last Colony main branch, which includes engine/openmw.")
     build = args.build_dir.resolve()
     subprocess.run(["cmake", "-S", str(SOURCE), "-B", str(build),
                     "-DBUILD_OPENMW=ON", "-DBUILD_OPENCS=ON",

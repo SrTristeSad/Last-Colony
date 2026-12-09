@@ -1,0 +1,112 @@
+"""Assemble a standalone experimental Last Colony master from the pinned engine.
+
+This intentionally generates compatibility records, not a finished RPG.
+The only data file loaded is the generated original test world.
+"""
+import argparse
+import importlib.util
+import re
+import struct
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[1]
+DEFAULTS=ROOT/"engine/openmw/apps/opencs/model/world/defaultgmsts.cpp"
+
+def load_module(name):
+    spec=importlib.util.spec_from_file_location(name,Path(__file__).with_name(name+".py"))
+    mod=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+preview=load_module("generate-preview")
+traffic=load_module("generate-traffic-demo")
+sub,record,cstr=preview.sub,preview.record,preview.cstr
+GAME="lastcolony-startup.omwgame"
+
+def array(source,name):
+    start=re.search(r"::"+re.escape(name)+r"\[[^\]]+\]\s*=\s*\{",source)
+    if not start:
+        raise ValueError("Missing OpenMW default array: "+name)
+    return source[start.end():source.index("};",start.end())]
+
+def names(source,name,count):
+    result=re.findall(r'"([^"]+)"',array(source,name))
+    if len(result)!=count or len(set(x.lower() for x in result))!=count:
+        raise ValueError("Unexpected GMST names: "+name)
+    return result
+
+def numeric_defaults(source,name,count,convert):
+    result=[]
+    for line in array(source,name+"DefaultValues").splitlines():
+        if not line.strip(): continue
+        value,comment=line.split("//",1)
+        result.append((comment.strip(),convert(value.strip().rstrip(",").rstrip("f"))))
+    expected=names(source,name,count)
+    if [n for n,_ in result]!=expected:
+        raise ValueError("OpenMW default values no longer match "+name)
+    return result
+
+def game_settings():
+    source=DEFAULTS.read_text(encoding="utf-8")
+    out=[]
+    for name,value in numeric_defaults(source,"Floats",258,float):
+        out.append(record("GMST",sub("NAME",cstr(name))+sub("FLTV",struct.pack("<f",value))))
+    for name,value in numeric_defaults(source,"Ints",89,int):
+        out.append(record("GMST",sub("NAME",cstr(name))+sub("INTV",struct.pack("<i",value))))
+    # Editor defaults are blank strings; a few labels are original placeholders.
+    labels={"sHealth":"Health","sFatigue":"Stamina","sMagicka":"Reserve","sInventory":"Inventory",
+            "sNewGame":"New game","sLoadGame":"Load game","sSaveGame":"Save game",
+            "sOptions":"Options","sExit":"Exit","sOK":"OK","sCancel":"Cancel",
+            "sYes":"Yes","sNo":"No","sName":"Name","sLevel":"Level"}
+    for name in names(source,"Strings",1174):
+        out.append(record("GMST",sub("NAME",cstr(name))+sub("STRV",cstr(labels.get(name,"")))))
+    return out
+
+def global_records():
+    values={"Day":1,"DaysPassed":1,"GameHour":12,"Month":0,"PCRace":0,
+            "PCVampire":0,"PCWerewolf":0,"PCYear":1,"TimeScale":30,"CharGenState":-1}
+    return [record("GLOB",sub("NAME",cstr(name))+sub("FNAM",cstr("f" if name in ("GameHour","TimeScale") else "l"))
+                   +sub("FLTV",struct.pack("<f",value))) for name,value in values.items()]
+
+def skill_records():
+    # Compatibility slots required by OpenMW. Not the final survival skill tree.
+    attrs=[5,0,5,5,0,0,0,5,4,1,2,2,6,1,2,2,1,4,1,5,0,5,4,5,6,6,4]
+    return [record("SKIL",sub("INDX",struct.pack("<i",i))+
+                   sub("SKDT",struct.pack("<ii4f",attr,0 if i<9 else 1 if i<17 else 2,1,1,1,1)))
+            for i,attr in enumerate(attrs)]
+
+def effect_records():
+    # OpenMW-CS blank compatibility records. No spells granted to player.
+    return [record("MGEF",sub("INDX",struct.pack("<i",i))+
+                   sub("MEDT",struct.pack("<if4i3f",0,0,0,0,0,0,0,1,0))) for i in range(143)]
+
+def payload_records(data):
+    pos=0
+    while pos<len(data):
+        if pos+16>len(data): raise ValueError("Truncated TES3 record header")
+        tag,size,_,_=struct.unpack_from("<4sIII",data,pos)
+        end=pos+16+size
+        if end>len(data): raise ValueError("Truncated TES3 record")
+        yield tag,data[pos:end]
+        pos=end
+
+def generate(out):
+    out=Path(out)
+    traffic.generate(out)
+    geometry=out/"lastcolony-donor.omwgame"
+    records=list(payload_records(geometry.read_bytes()))
+    if not records or records[0][0]!=b"TES3":
+        raise ValueError("Expected original traffic fixture")
+    base=game_settings()+global_records()+skill_records()+effect_records()+preview.bootstrap_records()
+    body=base+[raw for tag,raw in records[1:]]
+    header=struct.pack("<fI32s256sI",1.3,1,b"Last Colony",b"Original startup compatibility fixture",len(body))
+    (out/GAME).write_bytes(record("TES3",sub("HEDR",header))+b"".join(body))
+    # This directory is dedicated to the runtime fixture; remove duplicate master.
+    geometry.unlink()
+    return len(body)
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--output",type=Path,default=ROOT/"build/startup/data")
+    args=p.parse_args()
+    print(f"Generated {generate(args.output)} records in {args.output/GAME}")

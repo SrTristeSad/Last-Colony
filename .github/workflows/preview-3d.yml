@@ -39,5 +39,7 @@ jobs:
           cmake --build build/openmw --target esmtool --parallel 2
           python3 tools/generate-preview.py
           build/openmw/esmtool dump build/preview/data/lastcolony-preview.omwgame
+          python3 tools/generate-startup.py
+          build/openmw/esmtool dump build/startup/data/lastcolony-startup.omwgame
       - name: Build engine and editor
         run: cmake --build build/openmw --target openmw openmw-cs --parallel 2

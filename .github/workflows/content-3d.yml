@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tools/generate-preview.py', 'tests/test_preview.py', '.github/workflows/content-3d.yml']
+    paths: ['tools/generate-*.py', 'tools/import-3dworld.py', 'tools/launch-startup.py', 'tests/test_*.py', '.github/workflows/content-3d.yml']
 permissions:
   contents: read
 jobs:
@@ -15,9 +15,16 @@ jobs:
           python3 tests/test_preview.py
           python3 tools/generate-preview.py
           python3 tools/generate-preview.py --bootstrap --output build/bootstrap/data
+          python3 tests/test_startup.py
+          python3 tools/generate-startup.py
+          python3 tools/launch-startup.py --engine build/openmw/openmw --resources build/openmw/resources --dry-run
       - uses: actions/upload-artifact@v4
         with:
           name: last-colony-content
           path: |
             build/preview/data
             build/bootstrap/data
+      - uses: actions/upload-artifact@v4
+        with:
+          name: last-colony-startup-content
+          path: build/startup/data

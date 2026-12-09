@@ -31,6 +31,7 @@ ctest --test-dir build/traffic --output-on-failure
 
 - [Arquitetura e migração](docs/3d-migration.md)
 - [Cenário de teste original](docs/first-preview.md)
+- [Conteúdo de inicialização independente (experimental)](docs/startup.md)
 - [Integração 3DWorld](docs/3dworld-bridge.md)
 - [Núcleo de trânsito e preview](docs/traffic-core.md)
 - [Procedência das fontes](docs/source-import.md)
