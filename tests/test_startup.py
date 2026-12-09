@@ -262,7 +262,19 @@ class StartupTests(unittest.TestCase):
                 self.assertEqual(len(obj[b"WPDT"][0]),32)
                 self.assertEqual(values[2:4],(w["kind"],w["condition"]))
                 self.assertEqual(values[7:13],w["damage"])
-                self.assertTrue((out/"meshes"/obj[b"MODL"][0][:-1].decode()).is_file())
+                model=out/"meshes"/obj[b"MODL"][0][:-1].decode()
+                self.assertTrue(model.is_file())
+                held=model.with_name(model.stem+"-held.dae")
+                self.assertTrue(held.is_file())
+                self.assertNotEqual(held.read_bytes(),model.read_bytes())
+                ns={"c":"http://www.collada.org/2005/11/COLLADASchema"}
+                tree=ET.parse(held)
+                coords=tree.find(".//c:source[@id='part0-pos']/c:float_array",ns)
+                values_=list(map(float,coords.text.split()))
+                self.assertGreater(max(values_[2::3])-min(values_[2::3]),
+                    max(values_[1::3])-min(values_[1::3]))
+                for image in tree.findall(".//c:library_images/c:image/c:init_from",ns):
+                    self.assertTrue((out/image.text).is_file())
                 self.assertTrue((out/"icons"/obj[b"ITEX"][0][:-1].decode()).is_file())
             rules=(out/"scripts"/"lastcolony"/"repair.lua").read_text()
             for w in startup.weapons.WEAPONS:

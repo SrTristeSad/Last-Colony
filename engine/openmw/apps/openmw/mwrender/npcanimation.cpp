@@ -460,6 +460,7 @@ namespace MWRender
 
     void NpcAnimation::updateNpcBase()
     {
+        clearLcWeapon();
         mLcJoints = {};
         mLcGait.reset();
         mLcGesture.reset();
@@ -482,6 +483,7 @@ namespace MWRender
                                 : "meshes/lastcolony/actors/survivor.dae",
                 true, false, false);
             bindLcJoints();
+            updateLcWeapon();
             updateLcGait(0.f);
             if (first)
             {
@@ -603,6 +605,11 @@ namespace MWRender
     {
         if (!mObjectRoot.get())
             return;
+        if (mNpc->mRace == ESM::RefId::stringRefId("lc_human"))
+        {
+            updateLcWeapon();
+            return;
+        }
 
         NpcType curType = getNpcType();
         if (curType != mNpcType)
@@ -754,6 +761,61 @@ namespace MWRender
         }
         if (const auto* camera = getNode("Camera"); !camera)
             Log(Debug::Warning) << "Last Colony: preview camera node not found";
+    }
+
+    void NpcAnimation::clearLcWeapon()
+    {
+        if (mLcHeldWeapon)
+        {
+            while (mLcHeldWeapon->getNumParents())
+                mLcHeldWeapon->getParent(0)->removeChild(mLcHeldWeapon.get());
+            mLcHeldWeapon = nullptr;
+        }
+        mLcHeldPath.clear();
+    }
+
+    void NpcAnimation::updateLcWeapon()
+    {
+        // The original rigid rig does not use Morrowind's body-part meshes
+        // or weapon attachment bones. Read the native equipped slot only.
+        if (!mObjectRoot || mViewMode == VM_HeadOnly)
+        {
+            clearLcWeapon();
+            return;
+        }
+        const auto& inv = mPtr.getClass().getInventoryStore(mPtr);
+        const auto weapon = inv.getSlot(MWWorld::InventoryStore::Slot_CarriedRight);
+        std::string path;
+        if (weapon != inv.end() && weapon->getType() == ESM::Weapon::sRecordId)
+        {
+            const auto& id = weapon->get<ESM::Weapon>()->mBase->mId;
+            if (id == ESM::RefId::stringRefId("lc_knife"))
+                path = "meshes/lastcolony/art/knife-held.dae";
+            else if (id == ESM::RefId::stringRefId("lc_axe"))
+                path = "meshes/lastcolony/art/axe-held.dae";
+        }
+        // The equipped weapon is held in this preview even outside the
+        // stock draw stance, matching the current custom Use binding.
+        if (path == mLcHeldPath)
+            return;
+        clearLcWeapon();
+        if (path.empty())
+            return;
+        const auto& nodes = getNodeMap();
+        const auto hand = nodes.find("Bip01_R_Hand");
+        if (hand == nodes.end())
+        {
+            Log(Debug::Warning) << "Last Colony: right-hand mount missing";
+            return;
+        }
+        const auto normalized = VFS::Path::toNormalized(path);
+        if (!mResourceSystem->getVFS()->exists(normalized))
+        {
+            Log(Debug::Warning) << "Last Colony: held weapon missing: " << path;
+            return;
+        }
+        mLcHeldWeapon = mResourceSystem->getSceneManager()->getInstance(normalized, hand->second.get());
+        mLcHeldPath = path;
     }
 
     void NpcAnimation::playLastColonyGesture(std::string_view name)
@@ -1043,6 +1105,11 @@ namespace MWRender
     {
         mShowWeapons = showWeapon;
         mAmmunition.reset();
+        if (mNpc->mRace == ESM::RefId::stringRefId("lc_human"))
+        {
+            updateLcWeapon();
+            return;
+        }
         if (showWeapon)
         {
             const MWWorld::InventoryStore& inv = mPtr.getClass().getInventoryStore(mPtr);
@@ -1106,6 +1173,8 @@ namespace MWRender
     void NpcAnimation::showCarriedLeft(bool show)
     {
         mShowCarriedLeft = show;
+        if (mNpc->mRace == ESM::RefId::stringRefId("lc_human"))
+            return;
         const MWWorld::InventoryStore& inv = mPtr.getClass().getInventoryStore(mPtr);
         MWWorld::ConstContainerStoreIterator iter = inv.getSlot(MWWorld::InventoryStore::Slot_CarriedLeft);
         if (show && iter != inv.end())
@@ -1216,6 +1285,11 @@ namespace MWRender
 
     void NpcAnimation::equipmentChanged()
     {
+        if (mNpc->mRace == ESM::RefId::stringRefId("lc_human"))
+        {
+            updateLcWeapon();
+            return;
+        }
         if (Settings::game().mShieldSheathing)
         {
             ESM::RefId weaponTypeId;
@@ -1249,8 +1323,11 @@ namespace MWRender
         mLcHasPosition = false;
         mLcGait.reset();
         mLcGesture.reset();
+        clearLcWeapon();
         Animation::updatePtr(updated);
         mHeadAnimationTime->updatePtr(updated);
+        if (mNpc->mRace == ESM::RefId::stringRefId("lc_human"))
+            updateLcWeapon();
     }
 
     // Remember body parts so we only have to search through the store once for each race/gender/viewmode combination

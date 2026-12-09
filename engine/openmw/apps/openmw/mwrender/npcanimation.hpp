@@ -91,6 +91,10 @@ namespace MWRender
         std::array<LcJoint, lc::actor::Count> mLcJoints{};
         lc::actor::Gait mLcGait;
         lc::actor::Gesture mLcGesture;
+        osg::ref_ptr<osg::Node> mLcHeldWeapon;
+        std::string mLcHeldPath;
+        void clearLcWeapon();
+        void updateLcWeapon();
         osg::Vec3f mLcPreviousPosition;
         bool mLcHasPosition{};
         void bindLcJoints();

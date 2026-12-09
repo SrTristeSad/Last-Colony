@@ -30,6 +30,7 @@ def generate(out):
     records=[]
     for w in WEAPONS:
         model=art.convert(w["model"],out,w["scale"])
+        art.convert(w["model"],out,w["scale"],held=True)
         loot.icon(icons/(w["id"]+".png"),(.56,.59,.60),w["id"])
         data=sub("NAME",cstr(w["id"]))+sub("FNAM",cstr(w["label"]))+sub("MODL",cstr(model))
         data+=sub("ITEX",cstr("lastcolony/weapons/"+w["id"]+".png"))

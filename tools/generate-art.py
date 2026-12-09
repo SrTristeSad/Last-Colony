@@ -103,7 +103,7 @@ def array(mesh,name,values,params):
         {"source":"#"+name+"-array","count":str(len(values)),"stride":str(n)})
     for p in params: el(accessor,"param",{"name":p,"type":"float"})
 
-def convert(name,out,scale=None):
+def convert(name,out,scale=None,*,held=False):
     model=Model(SOURCE/(name+".gltf"))
     g=model.g
     prims=g["meshes"][0]["primitives"]
@@ -145,12 +145,19 @@ def convert(name,out,scale=None):
         el(el(materials,"material",{"id":tag+"-mat"}),"instance_effect",{"url":"#"+tag+"-fx"})
         mesh=el(el(geometries,"geometry",{"id":tag+"-geo"}),"mesh")
         # glTF Y-up to OpenMW Z-up: a proper +90-degree X rotation.
-        coords=[(x*scale*UNITS,-z*scale*UNITS,(y-ground)*scale*UNITS) for x,y,z in vertices]
+        if held:
+            # Source weapon grip is near the original origin. Rotate 180
+            # degrees about X into the local hand's downward longitudinal
+            # axis, and move the grip into the palm, not the wrist.
+            coords=[(x*scale*UNITS,-y*scale*UNITS,(-z*scale-.045)*UNITS)
+                    for x,y,z in vertices]
+        else:
+            coords=[(x*scale*UNITS,-z*scale*UNITS,(y-ground)*scale*UNITS) for x,y,z in vertices]
         normals=[]
         for x,y,z in model.accessor(primitive["attributes"]["NORMAL"],"VEC3"):
             d=math.sqrt(x*x+y*y+z*z)
             if not math.isfinite(d) or d<1e-8: raise ValueError("Invalid normal")
-            normals.append((x/d,-z/d,y/d))
+            normals.append((x/d,-y/d,-z/d) if held else (x/d,-z/d,y/d))
         if len(normals)!=len(coords): raise ValueError("Normal count mismatch")
         array(mesh,tag+"-pos",coords,"XYZ");array(mesh,tag+"-nrm",normals,"XYZ")
         if texture:
@@ -171,7 +178,7 @@ def convert(name,out,scale=None):
             {"symbol":"paint","target":"#"+tag+"-mat"})
         if texture: el(bind,"bind_vertex_input",{"semantic":"UV0","input_semantic":"TEXCOORD","input_set":"0"})
     el(el(root,"scene"),"instance_visual_scene",{"url":"#scene"})
-    path=out/"meshes"/"lastcolony"/"art"/(name.lower()+".dae")
+    path=out/"meshes"/"lastcolony"/"art"/(name.lower()+("-held" if held else "")+".dae")
     path.parent.mkdir(parents=True,exist_ok=True)
     ET.ElementTree(root).write(path,encoding="utf-8",xml_declaration=True)
     return "lastcolony/art/"+path.name

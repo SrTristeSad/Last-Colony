@@ -194,6 +194,37 @@ void actor(osg::Node& root,bool first)
     std::cout<<(first?"First":"Third")<<"-person model: named joints, camera and pivot motion OK\n";
 }
 
+// Validate held geometry attaches under the same actual loaded right-hand
+// transform used by the runtime, follows the gesture, and can be removed.
+void heldWeapon(osg::Node& root,const fs::path& model)
+{
+    Names names;
+    root.accept(names);
+    auto* hand=names.joint("Bip01_R_Hand");
+    auto* shoulder=names.joint("Bip01_R_UpperArm");
+    require(hand&&shoulder,"Missing right-hand attachment hierarchy");
+    auto weapon=load(model);
+    const auto children=hand->getNumChildren();
+    hand->addChild(weapon.get());
+    require(hand->getNumChildren()==children+1&&weapon->getNumParents()==1,"Held model attach failed");
+    const auto position=[&] {
+        return osg::computeLocalToWorld(weapon->getParentalNodePaths().front()).getTrans();
+    };
+    const auto before=position();
+    const auto rest=shoulder->getMatrix();
+    lc::actor::Gesture gesture;
+    require(gesture.start("axe"),"Gesture failed");
+    gesture.advance(.19);
+    const auto pose=gesture.apply(lc::actor::Pose{},false);
+    shoulder->setMatrix(osg::Matrix::rotate(pose.pitch[lc::actor::RightArm],1.,0.,0.)*rest);
+    require((position()-before).length()/units>.15,"Held mesh did not follow animated arm");
+    shoulder->setMatrix(rest);
+    require((position()-before).length()/units<.001,"Held mesh failed to restore");
+    hand->removeChild(weapon.get());
+    require(hand->getNumChildren()==children&&weapon->getNumParents()==0,"Held model detach failed");
+    std::cout<<"Held weapon hierarchy: "<<model.filename().string()<<" OK\n";
+}
+
 // Build a real Bullet collision world from actual TES3 static placements.
 // The independent fixture exporter rejects unsupported rotations and refs.
 class CollisionScene
@@ -354,6 +385,8 @@ int main(int argc,char** argv)
         bounds(*sidewalk,{0,0,0},{52,2,.16},"sidewalk");
         actor(*load(root/"actors"/"survivor.dae"),false);
         actor(*load(root/"actors"/"survivor-first.dae"),true);
+        heldWeapon(*load(root/"actors"/"survivor-first.dae"),root/"art"/"knife-held.dae");
+        heldWeapon(*load(root/"actors"/"survivor.dae"),root/"art"/"axe-held.dae");
         // Alternate small and large XML files to exercise the same DOM
         // allocation pattern that previously failed after the actor loads.
         for (int i=0;i<8;++i)
