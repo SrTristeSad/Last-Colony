@@ -20,6 +20,7 @@ def load_module(name):
 
 preview=load_module("generate-preview")
 traffic=load_module("generate-traffic-demo")
+actor=load_module("generate-humanoid")
 sub,record,cstr=preview.sub,preview.record,preview.cstr
 GAME="lastcolony-startup.omwgame"
 
@@ -93,6 +94,7 @@ def payload_records(data):
 def generate(out):
     out=Path(out)
     traffic.generate(out)
+    actor.generate(out)
     geometry=out/"lastcolony-donor.omwgame"
     records=list(payload_records(geometry.read_bytes()))
     if not records or records[0][0]!=b"TES3":

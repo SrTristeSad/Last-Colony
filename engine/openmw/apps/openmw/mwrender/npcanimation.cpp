@@ -465,6 +465,27 @@ namespace MWRender
 
         const MWWorld::ESMStore& store = *MWBase::Environment::get().getESMStore();
         const ESM::Race* race = store.get<ESM::Race>().find(mNpc->mRace);
+
+        // Last Colony owns its original rigid-joint preview actor. Do not
+        // load Morrowind base animations or strip its integral geometry.
+        if (mNpc->mRace == ESM::RefId::stringRefId("lc_human"))
+        {
+            mHeadModel.clear();
+            mHairModel.clear();
+            const bool first = mViewMode == VM_FirstPerson;
+            setObjectRoot(first ? "meshes/lastcolony/actors/survivor-first.dae"
+                                : "meshes/lastcolony/actors/survivor.dae",
+                true, false, false);
+            if (first)
+            {
+                mObjectRoot->setNodeMask(Mask_FirstPerson);
+                mObjectRoot->addCullCallback(new OverrideFieldOfViewCallback(
+                    mFirstPersonFieldOfView, MWBase::Environment::get().getWorld()->getRenderingManager()));
+            }
+            mWeaponAnimationTime->updateStartTime();
+            return;
+        }
+
         NpcType curType = getNpcType();
         bool isWerewolf = (curType == Type_Werewolf);
         bool isVampire = (curType == Type_Vampire);

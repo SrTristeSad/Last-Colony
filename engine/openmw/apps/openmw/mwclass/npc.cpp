@@ -405,6 +405,8 @@ namespace MWClass
     VFS::Path::NormalizedView Npc::getModel(const MWWorld::ConstPtr& ptr) const
     {
         const MWWorld::LiveCellRef<ESM::NPC>* ref = ptr.get<ESM::NPC>();
+        if (ref->mBase->mRace == ESM::RefId::stringRefId("lc_human"))
+            return VFS::Path::NormalizedView("lastcolony/actors/survivor.dae");
         const VFS::Path::NormalizedView model = [&]() -> VFS::Path::NormalizedView {
             const ESM::Race* race = MWBase::Environment::get().getESMStore()->get<ESM::Race>().find(ref->mBase->mRace);
             if (race->mData.mFlags & ESM::Race::Beast)
@@ -422,6 +424,8 @@ namespace MWClass
     VFS::Path::Normalized Npc::getCorrectedModel(const MWWorld::ConstPtr& ptr) const
     {
         const MWWorld::LiveCellRef<ESM::NPC>* ref = ptr.get<ESM::NPC>();
+        if (ref->mBase->mRace == ESM::RefId::stringRefId("lc_human"))
+            return VFS::Path::Normalized("meshes/lastcolony/actors/survivor.dae");
 
         const ESM::Race* race = MWBase::Environment::get().getESMStore()->get<ESM::Race>().find(ref->mBase->mRace);
         if (race->mData.mFlags & ESM::Race::Beast)

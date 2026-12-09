@@ -3,6 +3,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from collections import Counter
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -47,6 +48,33 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(cell[b"NAME"][0],b"LC Donor Geometry\0")
             self.assertTrue((out/"lastcolony-traffic.lcr").is_file())
             self.assertFalse((out/"lastcolony-donor.omwgame").exists())
+            ns={"c":"http://www.collada.org/2005/11/COLLADASchema"}
+            models=out/"meshes"/"lastcolony"/"actors"
+            for name in ("survivor.dae","survivor-first.dae"):
+                tree=ET.parse(models/name)
+                nodes={n.attrib["name"]:n for n in tree.findall(".//c:node",ns)}
+                self.assertIn("Camera",nodes)
+                self.assertIn("Bip01 Head",nodes)
+                self.assertIn("Bip01 L UpperArm",nodes)
+                self.assertEqual("Collision" in nodes,name=="survivor.dae")
+                self.assertEqual("Bip01 L Thigh" in nodes,name=="survivor.dae")
+                geometries=tree.findall(".//c:geometry",ns)
+                self.assertGreater(len(geometries),4)
+                for g in geometries:
+                    arr=g.find(".//c:float_array",ns)
+                    self.assertEqual(len(arr.text.split()),int(arr.attrib["count"]))
+                    tri=g.find(".//c:triangles",ns)
+                    ids=list(map(int,tri.find("c:p",ns).text.split()))
+                    self.assertEqual(len(ids),3*int(tri.attrib["count"]))
+                    self.assertLess(max(ids),int(arr.attrib["count"])//3)
+            tree=ET.parse(models/"survivor.dae")
+            c=tree.find(".//c:geometry[@id='collision-box-geo']//c:float_array",ns)
+            values=list(map(float,c.text.split()))
+            scale=startup.preview.UNITS_PER_METRE
+            self.assertAlmostEqual(min(values[0::3])/scale,-.32,places=5)
+            self.assertAlmostEqual(max(values[0::3])/scale,.32,places=5)
+            self.assertAlmostEqual(min(values[2::3]),0,places=5)
+            self.assertAlmostEqual(max(values[2::3])/scale,1.8,places=5)
     def test_no_missing_numeric_settings(self):
         source=startup.DEFAULTS.read_text(encoding="utf-8")
         self.assertEqual(len(startup.numeric_defaults(source,"Floats",258,float)),258)

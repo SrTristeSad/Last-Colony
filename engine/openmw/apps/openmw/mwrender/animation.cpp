@@ -1565,7 +1565,9 @@ namespace MWRender
         std::string defaultSkeleton;
         bool inject = false;
 
-        if (Settings::game().mUseAdditionalAnimSources && mPtr.getClass().isActor())
+        const bool lcRigidModel = model == "meshes/lastcolony/actors/survivor.dae"
+            || model == "meshes/lastcolony/actors/survivor-first.dae";
+        if (!lcRigidModel && Settings::game().mUseAdditionalAnimSources && mPtr.getClass().isActor())
         {
             if (isCreature)
             {
@@ -1635,7 +1637,7 @@ namespace MWRender
 
         // osgAnimation formats with skeletons should have their nodemap be bone instances
         // FIXME: better way to detect osgAnimation here instead of relying on extension?
-        mRequiresBoneMap = mSkeleton != nullptr && !Misc::StringUtils::ciEndsWith(model, ".nif");
+        mRequiresBoneMap = !lcRigidModel && mSkeleton != nullptr && !Misc::StringUtils::ciEndsWith(model, ".nif");
 
         if (previousStateset)
             mObjectRoot->setStateSet(previousStateset);
