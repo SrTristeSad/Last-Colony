@@ -23,6 +23,26 @@ def fields(data):
     return out
 
 class StartupTests(unittest.TestCase):
+    def test_isolated_profile(self):
+        spec=importlib.util.spec_from_file_location("launcher",ROOT/"tools/launch-startup.py")
+        launcher=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(launcher)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            existing=root/"existing"
+            existing.mkdir()
+            (existing/"openmw.cfg").write_text("content=Morrowind.esm\n")
+            with self.assertRaises(ValueError): launcher.prepare_profile(existing)
+            self.assertEqual((existing/"openmw.cfg").read_text(),"content=Morrowind.esm\n")
+            profile=root/"preview"
+            data=launcher.prepare_profile(profile)
+            self.assertEqual(launcher.prepare_profile(profile),data)
+            cmd=launcher.command(root/"openmw",root/"resources",profile,data)
+            self.assertIn(str(root/"resources/vfs-mw"),cmd)
+            self.assertIn("config",cmd)
+            self.assertNotIn("Morrowind.esm",cmd)
+
+
     def test_master(self):
         with tempfile.TemporaryDirectory() as d:
             out=Path(d)

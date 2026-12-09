@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "lastcolonytraffic.hpp"
 #include <algorithm>
+#include <cstdlib>
+#include <components/debug/debuglog.hpp>
 #include <fstream>
 #include <stdexcept>
 #include <utility>
@@ -64,6 +66,7 @@ namespace MWWorld
         const std::filesystem::path& path)
         : mParent(&parent), mRoot(new osg::Group)
     {
+        mSmokeTest = std::getenv("LC_SMOKE_TEST") != nullptr;
         std::ifstream input(path);
         if (!input) throw std::runtime_error("Cannot open traffic graph");
         mGraph=lc::traffic::Graph::load(input);
@@ -84,6 +87,9 @@ namespace MWWorld
         mNodes.clear();
         mVehicles.clear();
         mSpawnTimer=0;
+        mSmokeElapsed=0;
+        mSmokeReady=false;
+        mSmokeMoved=false;
     }
 
     void LastColonyTrafficPreview::syncNodes()
@@ -121,5 +127,24 @@ namespace MWWorld
         }
         lc::traffic::advanceTraffic(mGraph,mVehicles,dt);
         syncNodes();
+        if (mSmokeTest)
+        {
+            mSmokeElapsed += dt;
+            if (!mSmokeReady && mSmokeElapsed >= 1. && !mVehicles.empty())
+            {
+                mSmokeOrigin = playerPosition;
+                mSmokeReady = true;
+                Log(Debug::Info) << "LC_SMOKE_READY cars=" << mVehicles.size();
+            }
+            if (mSmokeReady && !mSmokeMoved)
+            {
+                const auto d = playerPosition - mSmokeOrigin;
+                if (std::hypot(d.x(), d.y()) / units >= .5)
+                {
+                    mSmokeMoved = true;
+                    Log(Debug::Info) << "LC_SMOKE_MOVED distance_m=" << std::hypot(d.x(), d.y()) / units;
+                }
+            }
+        }
     }
 }

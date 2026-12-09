@@ -358,6 +358,15 @@ namespace MWWorld
             else
             {
                 findInteriorPosition(mStartCell, pos);
+                // Original preview spawn: on the south side of the test road,
+                // not at the origin of its large floor mesh.
+                if (mStartCell == "LC Donor Geometry"
+                    && getPlayerPtr().get<ESM::NPC>()->mBase->mRace == ESM::RefId::stringRefId("lc_human"))
+                {
+                    pos.pos[0] = 18.f * Constants::UnitsPerMeter;
+                    pos.pos[1] = -6.f * Constants::UnitsPerMeter;
+                    pos.pos[2] = 0.3f * Constants::UnitsPerMeter;
+                }
                 changeToInteriorCell(mStartCell, pos, true);
             }
         }

@@ -5,11 +5,20 @@ on:
     branches: [main]
     paths:
       - 'engine/openmw/**'
-      - 'tools/generate-preview.py'
+      - 'tools/generate-*.py'
+      - 'tools/import-3dworld.py'
+      - 'tools/launch-startup.py'
+      - 'tools/smoke-startup.py'
+      - 'tools/build-openmw.py'
+      - 'native/traffic/**'
       - 'tests/test_preview.py'
+      - 'tests/test_startup.py'
       - '.github/workflows/preview-3d.yml'
 permissions:
   contents: read
+concurrency:
+  group: lc-native-preview-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   preview:
     runs-on: ubuntu-24.04
@@ -31,9 +40,19 @@ jobs:
       - name: Install dependencies using pinned engine recipe
         working-directory: engine/openmw
         run: sudo bash CI/install_debian_deps.sh gcc openmw-deps openmw-deps-dynamic
-      - name: Configure
+      - name: Install graphical smoke test and compiler cache tools
         run: |
-          python3 tools/build-openmw.py --configure-only --cmake-arg=-DBUILD_ESMTOOL=ON --cmake-arg=-DOPENMW_USE_SYSTEM_RECASTNAVIGATION=ON --cmake-arg=-DUSE_SYSTEM_TINYXML=ON
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ccache xvfb xauth xdotool imagemagick libgl1-mesa-dri
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: lc-linux-preview-ccache-v1-${{ github.sha }}
+          restore-keys: lc-linux-preview-ccache-v1-
+      - name: Configure diagnostic runtime (no editor build)
+        run: |
+          ccache --max-size 2G
+          python3 tools/build-openmw.py --configure-only --cmake-arg=-G --cmake-arg=Ninja --cmake-arg=-DBUILD_OPENCS=OFF --cmake-arg=-DBUILD_ESMTOOL=ON --cmake-arg=-DOPENMW_USE_SYSTEM_RECASTNAVIGATION=ON --cmake-arg=-DUSE_SYSTEM_TINYXML=ON --cmake-arg=-DCMAKE_CXX_COMPILER_LAUNCHER=ccache --cmake-arg="-DCMAKE_CXX_FLAGS_RELEASE=-O1 -DNDEBUG"
       - name: Build reader and verify actual OpenMW parsing
         run: |
           cmake --build build/openmw --target esmtool --parallel 2
@@ -41,5 +60,22 @@ jobs:
           build/openmw/esmtool dump build/preview/data/lastcolony-preview.omwgame
           python3 tools/generate-startup.py
           build/openmw/esmtool dump build/startup/data/lastcolony-startup.omwgame
-      - name: Build engine and editor
-        run: cmake --build build/openmw --target openmw openmw-cs --parallel 2
+      - name: Build standalone runtime
+        run: cmake --build build/openmw --target openmw --parallel 2
+      - name: Graphical launch and movement test
+        run: |
+          xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/smoke-startup.py --engine build/openmw/openmw --resources build/openmw/resources
+      - name: Upload graphical evidence and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: last-colony-graphical-smoke
+          if-no-files-found: warn
+          path: |
+            build/smoke/*.png
+            build/smoke/runtime.log
+            build/smoke/result.json
+            build/smoke/profile/openmw.log
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats

@@ -20,6 +20,9 @@ namespace MWWorld
         std::vector<lc::traffic::Vehicle> mVehicles;
         std::vector<osg::ref_ptr<osg::MatrixTransform>> mNodes;
         double mSpawnTimer{};
+        bool mSmokeTest{}, mSmokeReady{}, mSmokeMoved{};
+        double mSmokeElapsed{};
+        osg::Vec3f mSmokeOrigin;
         void syncNodes();
 
     public:
