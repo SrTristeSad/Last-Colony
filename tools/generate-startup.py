@@ -7,6 +7,7 @@ import argparse
 import importlib.util
 import re
 import struct
+import shutil
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -24,6 +25,7 @@ actor=load_module("generate-humanoid")
 loot=load_module("generate-loot")
 sub,record,cstr=preview.sub,preview.record,preview.cstr
 GAME="lastcolony-startup.omwgame"
+SCRIPT_LIST="lastcolony.omwscripts"
 
 def array(source,name):
     start=re.search(r"::"+re.escape(name)+r"\[[^\]]+\]\s*=\s*\{",source)
@@ -92,6 +94,23 @@ def payload_records(data):
         yield tag,data[pos:end]
         pos=end
 
+def workbench(raw):
+    # Convert one existing placed counter into a native activator. Preserve
+    # its ID, model, exact reference placement and collision geometry.
+    body=raw[16:]
+    name=sub("NAME",cstr("lc_demo_house_a_counter"))
+    if not body.startswith(name):
+        return raw
+    return record("ACTI",body+sub("FNAM",cstr("Workbench - repair kit")))
+
+def install_scripts(out):
+    folder=ROOT/"game"
+    shutil.copyfile(folder/SCRIPT_LIST,out/SCRIPT_LIST)
+    scripts=out/"scripts"/"lastcolony"
+    scripts.mkdir(parents=True,exist_ok=True)
+    for path in sorted((folder/"scripts"/"lastcolony").glob("*.lua")):
+        shutil.copyfile(path,scripts/path.name)
+
 def generate(out):
     out=Path(out)
     traffic.generate(out)
@@ -106,7 +125,11 @@ def generate(out):
     if len(cells)!=1 or len(statics)+1!=len(records)-1:
         raise ValueError("Expected a single original static fixture cell")
     # The fixture importer writes contiguous reference numbers, one per static.
-    body=base+loot.generate(out)+statics+[loot.append_refs(cells[0][16:],len(statics)+1)]
+    converted=[workbench(raw) for raw in statics]
+    if sum(raw[:4]==b"ACTI" for raw in converted)!=1:
+        raise ValueError("Expected exactly one original workbench counter")
+    body=base+loot.generate(out)+converted+[loot.append_refs(cells[0][16:],len(statics)+1)]
+    install_scripts(out)
     header=struct.pack("<fI32s256sI",1.3,1,b"Last Colony",b"Original startup compatibility fixture",len(body))
     (out/GAME).write_bytes(record("TES3",sub("HEDR",header))+b"".join(body))
     # This directory is dedicated to the runtime fixture; remove duplicate master.

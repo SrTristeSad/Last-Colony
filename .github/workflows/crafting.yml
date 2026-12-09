@@ -1,0 +1,22 @@
+name: Native inventory crafting checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'game/**'
+      - 'tests/test_crafting.lua'
+      - '.github/workflows/crafting.yml'
+permissions:
+  contents: read
+jobs:
+  crafting:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LuaJIT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit
+      - name: Check recipe and engine interface adapter with mocked inventory
+        run: luajit tests/test_crafting.lua

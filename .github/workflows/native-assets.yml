@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'native/assets/**'
+      - 'game/**'
       - 'engine/openmw/components/resource/daestream.hpp'
       - 'engine/openmw/apps/openmw/mwrender/lastcolonygait.hpp'
       - 'tools/generate-*.py'

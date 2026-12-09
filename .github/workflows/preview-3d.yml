@@ -6,6 +6,7 @@ on:
     paths:
       - 'engine/openmw/**'
       - 'tools/generate-*.py'
+      - 'game/**'
       - 'tools/import-3dworld.py'
       - 'tools/launch-startup.py'
       - 'tools/smoke-startup.py'

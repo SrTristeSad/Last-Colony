@@ -22,6 +22,8 @@ ITEMS=[
     ("lc_components","Electronic components",.20,5,(.24,.42,.31),
      [(0,0,0,.16,.10,.012),(.02,.02,.012,.055,.055,.018),(.095,.015,.012,.045,.025,.023),
       (.095,.055,.012,.025,.03,.015)]),
+    ("lc_repair_kit","Repair kit",.85,12,(.46,.37,.26),
+     [(0,0,0,.25,.16,.11),(.02,.02,.11,.21,.12,.025),(.09,.055,.135,.07,.05,.015)]),
 ]
 CONTAINERS=[
     ("lc_supply_crate_a","Supply crate",25,[("lc_scrap",4),("lc_cloth",3),("lc_components",1)]),
@@ -65,8 +67,10 @@ def icon(path,color,kind):
         rect(7,12,12,8,light);rect(20,12,4,10,dark)
     elif kind=="lc_cloth":
         rect(8,12,17,2,dark);rect(9,17,16,2,light)
-    else:
+    elif kind=="lc_components":
         rect(8,12,7,7,(40,48,45));rect(18,12,6,3,(180,168,105));rect(18,17,5,3,dark)
+    else:
+        rect(13,5,6,3,dark);rect(10,14,12,3,light);rect(14,10,4,11,light)
     def chunk(tag,data):
         return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
     raw=b"".join(b"\0"+pixels[i:i+width*4] for i in range(0,len(pixels),width*4))

@@ -1,7 +1,7 @@
 """Extract original static placements from the generated ESM3 test master.
 
 Diagnostic only, not a general ESM parser. Coordinates are engine units.
-Known interactive MISC/CONT refs are validated but excluded from this static-only probe.
+Stationary ACTI refs are included; known portable MISC/CONT refs are validated but excluded.
 Reject unknown refs, rotations and unsupported layouts instead of guessing.
 """
 import argparse
@@ -34,7 +34,7 @@ def placements(master):
     interactive=set()
     cells=[]
     for tag,body in chunks(Path(master).read_bytes(),16):
-        if tag==b"STAT":
+        if tag in (b"STAT",b"ACTI"):
             fields=dict(chunks(body,8))
             name,model=string(fields[b"NAME"]),string(fields[b"MODL"])
             p=PurePosixPath(model)

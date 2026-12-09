@@ -44,6 +44,8 @@ class StartupTests(unittest.TestCase):
             self.assertIn(str(root/"resources/vfs-mw"),cmd)
             self.assertIn("config",cmd)
             self.assertNotIn("Morrowind.esm",cmd)
+            self.assertIn(startup.SCRIPT_LIST,cmd)
+            self.assertTrue((data/startup.SCRIPT_LIST).is_file())
 
 
     def test_master(self):
@@ -63,7 +65,8 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(counts[b"MGEF"],143)
             self.assertEqual(counts[b"NPC_"],1)
             self.assertEqual(counts[b"CELL"],1)
-            self.assertEqual(counts[b"MISC"],3)
+            self.assertEqual(counts[b"MISC"],4)
+            self.assertEqual(counts[b"ACTI"],1)
             self.assertEqual(counts[b"CONT"],2)
             gmsts={fields(raw)[b"NAME"][0].rstrip(b"\0"):fields(raw) for tag,raw in recs if tag==b"GMST"}
             self.assertAlmostEqual(struct.unpack("<f",gmsts[b"fSwimHeightScale"][b"FLTV"][0])[0],.9,places=5)
@@ -145,7 +148,7 @@ class StartupTests(unittest.TestCase):
             startup.generate(out)
             records=list(startup.payload_records((out/startup.GAME).read_bytes()))
             statics={fields(raw)[b"NAME"][0].rstrip(b"\0").decode():fields(raw)
-                     for tag,raw in records if tag==b"STAT"}
+                     for tag,raw in records if tag in (b"STAT",b"ACTI")}
             cell=next(fields(raw) for tag,raw in records if tag==b"CELL")
             refs=[n.rstrip(b"\0").decode() for n in cell[b"NAME"][1:]]
             self.assertEqual(set(refs),set(statics)|{name for name,_ in startup.loot.PLACEMENTS})
@@ -199,6 +202,25 @@ class StartupTests(unittest.TestCase):
             cell=next(fields(raw) for tag,raw in records if tag==b"CELL")
             self.assertEqual(len(cell[b"FRMR"]),len(set(cell[b"FRMR"])))
             self.assertEqual(len(cell[b"NAME"])-1,len(cell[b"FRMR"]))
+
+    def test_workbench_and_scripts(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)
+            startup.generate(out)
+            recs=list(startup.payload_records((out/startup.GAME).read_bytes()))
+            bench=next(fields(raw) for tag,raw in recs if tag==b"ACTI")
+            self.assertEqual(bench[b"NAME"][0],b"lc_demo_house_a_counter\0")
+            self.assertEqual(bench[b"MODL"][0],b"lastcolony/demo/lc_demo_house_a_counter.dae\0")
+            self.assertTrue((out/"meshes"/bench[b"MODL"][0][:-1].decode()).is_file())
+            definitions=(out/startup.SCRIPT_LIST).read_text()
+            self.assertIn("GLOBAL: scripts/lastcolony/crafting-global.lua",definitions)
+            self.assertIn("PLAYER: scripts/lastcolony/crafting-player.lua",definitions)
+            for name in ("crafting.lua","crafting-global.lua","crafting-player.lua"):
+                self.assertEqual((out/"scripts"/"lastcolony"/name).read_bytes(),
+                    (ROOT/"game"/"scripts"/"lastcolony"/name).read_bytes())
+            recipe=(out/"scripts"/"lastcolony"/"crafting.lua").read_text()
+            ids=set(re.findall(r"'(lc_[a-z_]+)'",recipe))
+            self.assertEqual(ids, {i[0] for i in startup.loot.ITEMS})
 
     def test_collision_manifest(self):
         spec=importlib.util.spec_from_file_location("manifest",ROOT/"tools/export-collision-fixture.py")

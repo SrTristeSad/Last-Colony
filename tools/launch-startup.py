@@ -19,7 +19,7 @@ def command(executable,resources,profile,data):
     # Replace inherited asset lists rather than accidentally load Morrowind.
     return [str(executable),"--config",str(profile),"--replace","config","data","content","fallback-archive","groundcover",
             "--data",str(resources/"vfs-mw"),"--data",str(data),"--data-local",str(profile/"local"),
-            "--content",startup.GAME,"--user-data",str(profile/"userdata"),
+            "--content",startup.GAME,"--content",startup.SCRIPT_LIST,"--user-data",str(profile/"userdata"),
             "--resources",str(resources),"--start","LC Donor Geometry","--skip-menu","--no-sound"]
 
 PROFILE_MARKER=".lastcolony-preview-profile"
