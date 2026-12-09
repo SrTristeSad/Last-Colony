@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import tempfile
+import json
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -33,6 +34,34 @@ class BridgeTest(unittest.TestCase):
             self.assertAlmostEqual(max(vals[0::3]),bridge.preview.UNITS_PER_METRE,places=4)
             self.assertAlmostEqual(max(vals[2::3]),3*bridge.preview.UNITS_PER_METRE,places=4)
             self.assertTrue((root/"out"/"lastcolony-donor.omwgame").is_file())
+    def test_sloped_roads_and_junctions(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            p=root/"roads.csv"
+            p.write_text(",".join(bridge.FIELDS)+"\n"
+                "intersection,0,0,0,0,0,4,4,0,2,0\n"
+                "road,0,0,4,1,0,14,3,2,0,0\n"
+                "intersection,0,1,14,0,2,18,4,2,2,0\n"
+                "road,0,1,15,4,0,17,14,2,1,1\n"
+                "intersection,0,2,14,14,0,18,18,0,2,0\n"
+                "road,0,2,30,0,0,40,2,0,0,0\n",encoding="utf-8")
+            self.assertEqual(bridge.convert([p],root/"out",1,(0,0,0)),(6,0))
+            graph=json.loads((root/"out"/"lastcolony-traffic.json").read_text())
+            edges=graph["edges"]
+            self.assertEqual(len(edges),3)
+            self.assertEqual(edges[0]["to"],edges[1]["from"])
+            self.assertEqual(edges[0]["polyline_m"][1:3],[[4,2,0],[14,2,2]])
+            self.assertEqual(edges[1]["polyline_m"][1:3],[[16,4,2],[16,14,0]])
+            self.assertAlmostEqual(edges[0]["width_m"],2)
+            self.assertEqual(graph["nodes"][edges[2]["from"]]["kind"],"endpoint")
+            verts,_=bridge.road_mesh([10,2,2],0,1)
+            self.assertEqual([p[2] for p in verts[4:]],[2,0,0,2])
+            self.assertAlmostEqual(verts[0][2],1.88)
+    def test_height_separation(self):
+        graph=bridge.make_traffic_graph(
+            [("bridge",0,2,[[4,2,5],[14,2,5]])],
+            [("junction",0,[0,0,0],[4,4,0])])
+        self.assertNotEqual(graph["edges"][0]["from"],"junction")
     def test_reject_bad_scale(self):
         with self.assertRaises(ValueError): bridge.convert([],Path("."),0,(0,0,0))
 
