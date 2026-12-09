@@ -50,6 +50,29 @@ class PreviewTest(unittest.TestCase):
             self.assertEqual(set(refs),ids)
             self.assertEqual(len(refs),count)
             self.assertEqual(len({data for tag,data in cell if tag==b"FRMR"}),count)
+    def test_bootstrap_records(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            preview.export(root,bootstrap=True)
+            records=list(chunks((root/"lastcolony-bootstrap.omwgame").read_bytes(),16))
+            self.assertEqual([tag for tag,_ in records[1:4]],[b"RACE",b"CLAS",b"NPC_"])
+            race,klass,npc=[dict(chunks(data,8)) for _,data in records[1:4]]
+            self.assertEqual(len(race[b"RADT"]),140)
+            self.assertEqual(len(klass[b"CLDT"]),60)
+            self.assertEqual(len(npc[b"NPDT"]),52)
+            self.assertEqual(npc[b"RNAM"],race[b"NAME"])
+            self.assertEqual(npc[b"CNAM"],klass[b"NAME"])
+            self.assertEqual(npc[b"NAME"],b"player\0")
+    def test_roof_geometry(self):
+        objects={name:mesh for name,mesh,_,_ in preview.scene()}
+        for name in ("lc_roof_left","lc_roof_right"):
+            vertices,_=objects[name]
+            self.assertEqual(len(vertices),8)
+            levels={x:[] for x,y,z in vertices}
+            for x,y,z in vertices:
+                levels[x].append(z)
+            for values in levels.values():
+                self.assertAlmostEqual(max(values)-min(values),.12)
     def test_repeatable(self):
         with tempfile.TemporaryDirectory() as a,tempfile.TemporaryDirectory() as b:
             preview.export(a)

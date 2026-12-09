@@ -67,12 +67,22 @@ def scene():
     add("back",box(8,.18,2.7),(0,5.82,.15),wall)
     add("left",box(.18,5.64,2.7),(0,.18,.15),wall)
     add("right",box(.18,5.64,2.7),(7.82,.18,.15),wall)
-    add("front_left",box(3.4,.18,2.7),(0,0,.15),wall)
-    add("front_right",box(3.5,.18,2.7),(4.5,0,.15),wall)
+    # Windows are genuine openings with separate lintels and sills.
+    for name,x,width in (("left",0,3.4),("right",4.5,3.5)):
+        a,b=.85,2.25
+        add("front_"+name+"_pier_a",box(a,.18,2.7),(x,0,.15),wall)
+        add("front_"+name+"_pier_b",box(width-b,.18,2.7),(x+b,0,.15),wall)
+        add("front_"+name+"_sill",box(b-a,.18,.9),(x+a,0,.15),wall)
+        add("front_"+name+"_lintel",box(b-a,.18,.55),(x+a,0,2.3),wall)
     add("door_lintel",box(1.1,.18,.55),(3.4,0,2.3),wall)
     add("partition",box(.12,3,2.7),(4.5,2.82,.15),wall)
     # Gable roof with a pitched profile, not a rectangular block.
-    add("roof",prism([(-.25,0),(8.25,0),(4,1.7)],-.25,6.25),(0,0,2.85),(.42,.19,.13))
+    # Two thin sloped roof panels; the attic is now hollow.
+    add("roof_left",prism([(-.25,0),(4,1.7),(4,1.82),(-.25,.12)],-.25,6.25),(0,0,2.85),(.42,.19,.13))
+    add("roof_right",prism([(4,1.7),(8.25,0),(8.25,.12),(4,1.82)],-.25,6.25),(0,0,2.85),(.42,.19,.13))
+    for name,y in (("front",0),("back",5.82)):
+        add("gable_"+name,prism([(0,0),(8,0),(4,1.7)],0,.18),(0,y,2.85),wall)
+    add("entrance_step",box(1.3,.4,.08),(3.3,-.4,0),(.48,.48,.45))
     # Original furniture, rough geometry for collision and scale checks.
     add("table_top",box(1.4,.8,.08),(1,3.2,.85),(.45,.27,.14))
     for i,(x,y) in enumerate(((1.05,3.25),(2.28,3.25),(1.05,3.88),(2.28,3.88))):
@@ -80,12 +90,25 @@ def scene():
     add("counter",box(2,.6,.9),(5.2,5.1,.15),(.69,.69,.63))
     return items
 
-def export(out):
+def bootstrap_records():
+    """Experimental TES3 RPG records only; no character assets included."""
+    race = struct.pack("<14i16i4fi", *([-1,0]*7), *([40]*16), 1.,1.,1.,1.,1)
+    klass = struct.pack("<13iB3xi", 0,5,0,*range(10),1,0)
+    stats = struct.pack("<h8B27Bx3H3Bxi",1,*([40]*8),*([20]*27),100,0,100,50,0,0,0)
+    return [
+        record("RACE",sub("NAME",cstr("lc_human"))+sub("FNAM",cstr("Human"))+sub("RADT",race)),
+        record("CLAS",sub("NAME",cstr("lc_survivor"))+sub("FNAM",cstr("Survivor"))+sub("CLDT",klass)),
+        record("NPC_",sub("NAME",cstr("player"))+sub("FNAM",cstr("Survivor"))+
+               sub("RNAM",cstr("lc_human"))+sub("CNAM",cstr("lc_survivor"))+
+               sub("NPDT",stats)+sub("FLAG",struct.pack("<I",8))),
+    ]
+
+def export(out, bootstrap=False):
     out = Path(out)
     meshes = out / "meshes" / "lastcolony"
     meshes.mkdir(parents=True, exist_ok=True)
     objects = scene()
-    records=[]
+    records=bootstrap_records() if bootstrap else []
     for name, mesh, position, color in objects:
         (meshes/(name+".dae")).write_text(dae(mesh,color),encoding="utf-8")
         records.append(record("STAT",sub("NAME",cstr(name))+sub("MODL",cstr("lastcolony/"+name+".dae"))))
@@ -97,11 +120,12 @@ def export(out):
         cell += sub("DATA",struct.pack("<6f",*(v*UNITS_PER_METRE for v in position),0,0,0))
     records.append(record("CELL",cell))
     header = struct.pack("<fI32s256sI",1.3,1,b"Last Colony",b"Original editor geometry test",len(records))
-    (out/"lastcolony-preview.omwgame").write_bytes(record("TES3",sub("HEDR",header))+b"".join(records))
+    (out/("lastcolony-bootstrap.omwgame" if bootstrap else "lastcolony-preview.omwgame")).write_bytes(record("TES3",sub("HEDR",header))+b"".join(records))
     return len(objects)
 
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path,default=Path("build/preview/data"))
+    parser.add_argument("--bootstrap",action="store_true",help="Include experimental RPG records; not a playable game yet")
     args=parser.parse_args()
-    print(f"Exported {export(args.output)} original statics to {args.output}")
+    print(f"Exported {export(args.output,args.bootstrap)} original statics to {args.output}")
