@@ -103,13 +103,14 @@ def array(mesh,name,values,params):
         {"source":"#"+name+"-array","count":str(len(values)),"stride":str(n)})
     for p in params: el(accessor,"param",{"name":p,"type":"float"})
 
-def convert(name,out):
+def convert(name,out,scale=None):
     model=Model(SOURCE/(name+".gltf"))
     g=model.g
     prims=g["meshes"][0]["primitives"]
     positions=[model.accessor(p["attributes"]["POSITION"],"VEC3") for p in prims]
     ground=min(v[1] for part in positions for v in part)
-    scale=SCALES[name]
+    scale=SCALES[name] if scale is None else scale
+    if not math.isfinite(scale) or scale<=0: raise ValueError("Invalid art scale")
     root=ET.Element("{"+NS+"}COLLADA",{"version":"1.4.1"})
     asset=el(root,"asset")
     el(el(asset,"contributor"),"author",value="Quaternius; Last Colony conversion")

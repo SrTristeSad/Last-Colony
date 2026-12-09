@@ -67,6 +67,7 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(counts[b"CELL"],1)
             self.assertEqual(counts[b"MISC"],6)
             self.assertEqual(counts[b"CLOT"],3)
+            self.assertEqual(counts[b"WEAP"],2)
             self.assertEqual(counts[b"ACTI"],1)
             self.assertEqual(counts[b"CONT"],2)
             gmsts={fields(raw)[b"NAME"][0].rstrip(b"\0"):fields(raw) for tag,raw in recs if tag==b"GMST"}
@@ -152,7 +153,7 @@ class StartupTests(unittest.TestCase):
                      for tag,raw in records if tag in (b"STAT",b"ACTI")}
             cell=next(fields(raw) for tag,raw in records if tag==b"CELL")
             refs=[n.rstrip(b"\0").decode() for n in cell[b"NAME"][1:]]
-            placed=startup.loot.PLACEMENTS+startup.infected.PLACEMENTS+startup.survival.PLACEMENTS
+            placed=startup.loot.PLACEMENTS+startup.infected.PLACEMENTS+startup.survival.PLACEMENTS+startup.weapons.PLACEMENTS
             self.assertEqual(set(refs),set(statics)|{name for name,_ in placed})
             self.assertEqual(len(refs),len(set(refs)))
             self.assertEqual(len(refs),9+len(objects)+len(placed)+len(startup.art.PLACEMENTS))
@@ -246,6 +247,28 @@ class StartupTests(unittest.TestCase):
                 self.assertEqual(struct.unpack_from("<I",data,4)[0],124)
                 h,w=struct.unpack_from("<II",data,12)
                 self.assertEqual(len(data),128+w*h*4)
+
+    def test_native_melee_equipment(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)
+            startup.generate(out)
+            recs=list(startup.payload_records((out/startup.GAME).read_bytes()))
+            records={fields(raw)[b"NAME"][0][:-1].decode():fields(raw)
+                     for tag,raw in recs if tag==b"WEAP"}
+            self.assertEqual(set(records),{w["id"] for w in startup.weapons.WEAPONS})
+            for w in startup.weapons.WEAPONS:
+                obj=records[w["id"]]
+                values=struct.unpack("<fihHffH6Bi",obj[b"WPDT"][0])
+                self.assertEqual(len(obj[b"WPDT"][0]),32)
+                self.assertEqual(values[2:4],(w["kind"],w["condition"]))
+                self.assertEqual(values[7:13],w["damage"])
+                self.assertTrue((out/"meshes"/obj[b"MODL"][0][:-1].decode()).is_file())
+                self.assertTrue((out/"icons"/obj[b"ITEX"][0][:-1].decode()).is_file())
+            rules=(out/"scripts"/"lastcolony"/"repair.lua").read_text()
+            for w in startup.weapons.WEAPONS:
+                self.assertIn(w["id"]+"="+str(w["condition"]),rules)
+            self.assertIn("GLOBAL: scripts/lastcolony/repair-global.lua",
+                (out/startup.SCRIPT_LIST).read_text())
 
     def test_survival_records(self):
         with tempfile.TemporaryDirectory() as d:

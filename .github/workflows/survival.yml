@@ -6,6 +6,7 @@ on:
     paths:
       - 'game/**'
       - 'tests/test_survival.lua'
+      - 'tests/test_repair.lua'
       - '.github/workflows/survival.yml'
 permissions:
   contents: read
@@ -22,3 +23,4 @@ jobs:
         run: |
           luajit -b game/scripts/lastcolony/survival-player.lua /tmp/lc-survival.luac
           luajit tests/test_survival.lua
+          luajit tests/test_repair.lua

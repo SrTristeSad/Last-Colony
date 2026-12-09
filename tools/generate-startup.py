@@ -27,6 +27,7 @@ infected=load_module("generate-infected")
 survival=load_module("generate-survival")
 art=load_module("generate-art")
 ui_art=load_module("generate-ui-art")
+weapons=load_module("generate-weapons")
 sub,record,cstr=preview.sub,preview.record,preview.cstr
 GAME="lastcolony-startup.omwgame"
 SCRIPT_LIST="lastcolony.omwscripts"
@@ -140,9 +141,9 @@ def generate(out):
     cell_body=cell_body.replace(old,new)
     props=art.generate(out,preview)
     ui_art.generate(out)
-    body=base+loot.generate(out)+survival.generate(out)+infected.records()+converted+props+[
+    body=base+loot.generate(out)+survival.generate(out)+infected.records()+weapons.generate(out)+converted+props+[
         loot.append_refs(cell_body,len(statics)+1,
-            loot.PLACEMENTS+infected.PLACEMENTS+survival.PLACEMENTS+art.refs())]
+            loot.PLACEMENTS+infected.PLACEMENTS+survival.PLACEMENTS+art.refs()+weapons.PLACEMENTS)]
     install_scripts(out)
     header=struct.pack("<fI32s256sI",1.3,1,b"Last Colony",b"Original startup compatibility fixture",len(body))
     (out/GAME).write_bytes(record("TES3",sub("HEDR",header))+b"".join(body))
