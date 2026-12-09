@@ -13,7 +13,7 @@ local function swing(data)
     local weapon=types.Actor.getEquipment(player,types.Actor.EQUIPMENT_SLOT.CarriedRight)
     if not weapon or weapon.recordId~=data.weapon then return end
     local profile=rules.weapons[weapon.recordId]
-    if not profile then return end
+    if not profile or profile.ranged then return end
     local condition=types.Item.itemData(weapon)
     local now=core.getSimulationTime()
     if not rules.canSwing(weapon.recordId,condition.condition,now,previous) then return end

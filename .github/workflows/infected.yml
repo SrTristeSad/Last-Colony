@@ -7,6 +7,7 @@ on:
       - 'game/**'
       - 'tests/test_infected.lua'
       - 'tests/test_melee.lua'
+      - 'tests/test_firearm.lua'
       - '.github/workflows/infected.yml'
 permissions:
   contents: read
@@ -25,3 +26,4 @@ jobs:
           luajit tests/test_infected.lua
           luajit -b game/scripts/lastcolony/melee-player.lua /tmp/lc-melee.luac
           luajit tests/test_melee.lua
+          luajit tests/test_firearm.lua

@@ -793,6 +793,8 @@ namespace MWRender
                 path = "meshes/lastcolony/art/knife-held.dae";
             else if (id == ESM::RefId::stringRefId("lc_axe"))
                 path = "meshes/lastcolony/art/axe-held.dae";
+            else if (id == ESM::RefId::stringRefId("lc_pistol"))
+                path = "meshes/lastcolony/art/pistol-held.dae";
         }
         // The equipped weapon is held in this preview even outside the
         // stock draw stance, matching the current custom Use binding.

@@ -14,7 +14,7 @@ I.ItemUsage.addHandlerForType(types.Miscellaneous,function(item,actor)
     if actor.type~=types.Player or item.parentContainer~=actor or item.count<1 then return false end
     local weapon=types.Actor.getEquipment(actor,types.Actor.EQUIPMENT_SLOT.CarriedRight)
     if not weapon or not repair.maximum[weapon.recordId] then
-        notify(actor,'Equip a supported melee weapon first.')
+        notify(actor,'Equip a supported weapon first.')
         return false
     end
     local data=types.Item.itemData(weapon)

@@ -7,3 +7,4 @@ PLAYER: scripts/lastcolony/survival-player.lua
 GLOBAL: scripts/lastcolony/repair-global.lua
 GLOBAL: scripts/lastcolony/melee-global.lua
 PLAYER: scripts/lastcolony/melee-player.lua
+GLOBAL: scripts/lastcolony/firearm-global.lua

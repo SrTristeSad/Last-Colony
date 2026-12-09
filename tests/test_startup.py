@@ -65,9 +65,9 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(counts[b"MGEF"],143)
             self.assertEqual(counts[b"NPC_"],3)
             self.assertEqual(counts[b"CELL"],1)
-            self.assertEqual(counts[b"MISC"],6)
+            self.assertEqual(counts[b"MISC"],7)
             self.assertEqual(counts[b"CLOT"],3)
-            self.assertEqual(counts[b"WEAP"],2)
+            self.assertEqual(counts[b"WEAP"],3)
             self.assertEqual(counts[b"ACTI"],1)
             self.assertEqual(counts[b"CONT"],2)
             gmsts={fields(raw)[b"NAME"][0].rstrip(b"\0"):fields(raw) for tag,raw in recs if tag==b"GMST"}

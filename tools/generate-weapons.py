@@ -18,10 +18,13 @@ sub,record,cstr=preview.sub,preview.record,preview.cstr
 WEAPONS=[
     dict(id="lc_knife",label="Knife",model="Knife",scale=.42,kind=0,
          weight=.5,value=15,condition=80,speed=1.3,reach=.65,damage=(5,12,6,14,7,16)),
+    dict(id="lc_pistol",label="Pistol",model="Pistol",scale=.32,kind=0,
+         weight=1.,value=45,condition=100,speed=1.,reach=1.,damage=(0,0,0,0,0,0)),
     dict(id="lc_axe",label="Axe",model="Axe",scale=.65,kind=7,
          weight=2.,value=30,condition=120,speed=.85,reach=1.,damage=(12,24,10,22,3,8)),
 ]
-PLACEMENTS=[("lc_knife",(16.1,14.45,.85)),("lc_axe",(39.0,16.4,.95))]
+PLACEMENTS=[("lc_knife",(16.1,14.45,.85)),("lc_axe",(39.0,16.4,.95)),
+            ("lc_pistol",(36.5,14.5,.85))]
 
 def generate(out):
     out=Path(out)

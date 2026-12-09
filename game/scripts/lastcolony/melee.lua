@@ -3,6 +3,7 @@
 local M={}
 M.units=69.99125109
 M.weapons={
+    lc_pistol={damage=28,range=12,interval=.55,wear=1,windup=0,ranged=true},
     lc_knife={damage=14,range=1.8,interval=.65,wear=1,windup=.18,gesture='knife'},
     lc_axe={damage=24,range=2.1,interval=1.1,wear=2,windup=.32,gesture='axe'},
 }

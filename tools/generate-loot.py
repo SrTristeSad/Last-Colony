@@ -15,6 +15,8 @@ sub,record,cstr=preview.sub,preview.record,preview.cstr
 
 # name, label, weight, provisional value, color, component boxes (x,y,z,w,d,h)
 ITEMS=[
+    ("lc_ammo","Pistol ammo (game token)",.02,2,(.65,.57,.34),
+     [(0,0,0,.10,.07,.035)]),
     ("lc_scrap","Metal scrap",.35,3,(.46,.49,.52),
      [(0,0,0,.19,.13,.025),(.02,.025,.025,.10,.08,.02),(.13,.02,.025,.04,.09,.05)]),
     ("lc_cloth","Cloth",.15,2,(.67,.58,.46),
@@ -27,7 +29,7 @@ ITEMS=[
 ]
 CONTAINERS=[
     ("lc_supply_crate_a","Supply crate",25,[("lc_scrap",4),("lc_cloth",3),("lc_components",1)]),
-    ("lc_supply_crate_b","Tool crate",25,[("lc_scrap",2),("lc_components",3)]),
+    ("lc_supply_crate_b","Tool crate",25,[("lc_scrap",2),("lc_components",3),("lc_ammo",24)]),
 ]
 # All object models use local ground/tabletop as Z=0. Fixed initial
 # placement is intentional for repeatable testing, not random loot.

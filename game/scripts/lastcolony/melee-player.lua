@@ -14,6 +14,8 @@ local held=false
 local overridden=false
 local previous=nil
 local pending=nil
+local reloadHeld=false
+local ammoWidget
 
 local function override(value)
     if value~=overridden then
@@ -31,11 +33,20 @@ local function onFrame()
     local down=input.getBooleanActionValue('Use')
     local pressed=down and not held
     held=down
+    local rdown=input.isKeyPressed(input.KEY.R)
+    local reloadPressed=rdown and not reloadHeld
+    reloadHeld=rdown
+    if not (profile and profile.ranged) and ammoWidget then ammoWidget:destroy(); ammoWidget=nil end
     if not profile or I.UI.getMode() or types.Actor.isDead(obj)
         or camera.getMode()~=camera.MODE.FirstPerson then pending=nil; return end
     if core.isWorldPaused() then return end
     local now=core.getSimulationTime()
     local condition=types.Item.itemData(weapon).condition
+    if profile.ranged and reloadPressed then
+        pending=nil
+        core.sendGlobalEvent('LastColonyReload',{player=obj,weapon=weapon})
+        return
+    end
     if pending and (pending.weapon~=weapon or now<pending.started) then pending=nil end
     if not pending then
         if not pressed then return end
@@ -45,7 +56,7 @@ local function onFrame()
         end
         previous=now
         pending={weapon=weapon,started=now,impact=now+profile.windup}
-        animation.playLastColonyGesture(self,profile.gesture)
+        if profile.gesture then animation.playLastColonyGesture(self,profile.gesture) end
         return
     end
     if now<pending.impact then return end
@@ -61,7 +72,11 @@ local function onFrame()
         {ignore=obj,collisionType=nearby.COLLISION_TYPE.Default})
     local target=result.hitObject
     if target and not rules.infected(target.recordId) then target=nil end
-    core.sendGlobalEvent('LastColonySwing',{player=obj,weapon=weapon.recordId,target=target})
+    if profile.ranged then
+        core.sendGlobalEvent('LastColonyFire',{player=obj,weapon=weapon,target=target})
+    else
+        core.sendGlobalEvent('LastColonySwing',{player=obj,weapon=weapon.recordId,target=target})
+    end
 end
 
 local function bitten(data)
@@ -79,6 +94,21 @@ local function bitten(data)
     health.current=rules.afterHit(health.current,rules.bite.damage)
     ui.showMessage('Infected hit you.')
 end
+local function showAmmo(data)
+    local w=types.Actor.getEquipment(self.object,types.Actor.EQUIPMENT_SLOT.CarriedRight)
+    if not w or w.recordId~='lc_pistol' then return end
+    local text=string.format('Ammo %d / %d   Reserve %d%s',data.loaded,data.capacity,data.reserve,
+        data.reloading and '   Reloading...' or '   [R] Reload')
+    if not ammoWidget then
+        ammoWidget=ui.create{layer='HUD',type=ui.TYPE.Text,
+            props={relativePosition=util.vector2(.98,.90),anchor=util.vector2(1,0),
+                text=text,textSize=16,textColor=util.color.rgba(1,1,1,1)}}
+    else
+        ammoWidget.layout.props.text=text
+        ammoWidget:update()
+    end
+end
 return {engineHandlers={onFrame=onFrame,onLoad=function()
-    held=false; previous=nil; pending=nil; override(false)
-end},eventHandlers={LastColonyBite=bitten}}
+    held=false; previous=nil; pending=nil; reloadHeld=false; override(false)
+    if ammoWidget then ammoWidget:destroy(); ammoWidget=nil end
+end},eventHandlers={LastColonyBite=bitten,LastColonyAmmo=showAmmo}}
