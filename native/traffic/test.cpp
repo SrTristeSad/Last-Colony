@@ -27,8 +27,28 @@ int main() {
     bool rejected=false;try { Graph::load(bad); } catch(const std::runtime_error&) { rejected=true; }
     check(rejected,"bad graph rejected");
     std::vector<Vehicle> moving{{"a",false,g.edges[0].length()-1,3}};
-    advanceTraffic(g,moving,1);
-    check(moving[0].edge=="b"&&!moving[0].reverse&&moving[0].distance>0,"junction transition");
+    auto previous=pose(g.edges[0],moving[0]);
+    bool sawTurn=false;
+    for(int step=0;step<80;++step) {
+        advanceTraffic(g,moving,.05);
+        const auto current=pose(edgeById(g,moving[0].edge),moving[0]);
+        check(separation(previous.position,current.position)<.5,"continuous junction position");
+        sawTurn=sawTurn||bool(moving[0].turn);
+        previous=current;
+    }
+    check(sawTurn&&moving[0].edge=="b"&&!moving[0].reverse&&moving[0].distance>3,"junction transition");
+    auto connector=makeTurn(g.edges[0],Vehicle{"a",false,g.edges[0].length()-3,3},g.edges[1],false,3,3);
+    auto startPose=turnPose(connector);
+    check(separation(startPose.position,pose(g.edges[0],Vehicle{"a",false,g.edges[0].length()-3,3}).position)<1e-6,"connector start");
+    connector.travelled=connector.arc.back();
+    auto finish=turnPose(connector);
+    check(separation(finish.position,pose(g.edges[1],Vehicle{"b",false,3,3}).position)<1e-6,"connector finish");
+    check(std::abs(finish.yaw-std::atan2(1.,0.))<1e-6,"connector exit heading");
+    std::vector<Vehicle> crossing{{"a",false,g.edges[0].length()-3,3},{"b",true,g.edges[1].length()-3,3}};
+    for(int i=0;i<10;++i) {
+        advanceTraffic(g,crossing,.05);
+        check(int(bool(crossing[0].turn))+int(bool(crossing[1].turn))<=1,"junction reserved across steps");
+    }
     std::vector<Vehicle> queue{{"a",false,8,8},{"a",false,14,0}};
     advanceTraffic(g,queue,.5);
     check(queue[1].distance-queue[0].distance>=5-1e-6,"following gap");

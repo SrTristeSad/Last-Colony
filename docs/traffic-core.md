@@ -1,4 +1,4 @@
-# Traffic core — OpenRW adaptation stage 2
+# Traffic core — OpenRW adaptation stage 3
 
 Reference: vendor/OpenRW/rwengine/src/ai/TrafficDirector.cpp and AIGraph.cpp, pinned upstream version in docs/3d-migration.md. The native implementation adapts the population policy (nearby nodes, density-dependent separation, camera visibility, population budget), with no GTA data or OpenRW rendering dependency.
 
@@ -13,4 +13,7 @@ ctest --test-dir build/traffic --output-on-failure
 Run the probe against an imported graph. The CI also tests the Python-to-C++ exchange using a synthetic road fixture. Actual donor exports, visual rendering, Bullet vehicle physics, pedestrians, driver AI, traffic lights and persistent vehicles remain unverified/unimplemented.
 
 ## Motion limitations
-The motion module uses 50ms maximum substeps and a one-crossing-per-junction-per-substep reservation, not a full collision or right-of-way system. Default speed 8m/s, junction speed 3m/s, acceleration 2m/s², braking 4m/s², and minimum centre spacing 5m are provisional. Hard gap caps may brake abruptly. Lane offsets are calculated separately on each polyline segment; smooth turn connectors, opposing/crossing collision checks, lane changes, signals, destination routing, Bullet physics and the OpenMW entity binding remain to be implemented. The probe accepts an optional elapsed time in seconds (0–10).
+The motion module uses 50ms maximum substeps and a junction reservation held across connector traversal, not a full collision or right-of-way system. Default speed 8m/s, junction speed 3m/s, acceleration 2m/s², braking 4m/s², and minimum centre spacing 5m are provisional. Hard gap caps may brake abruptly. Lane offsets are calculated separately on each polyline segment; opposing/crossing collision checks, lane changes, signals, destination routing, Bullet physics and the OpenMW entity binding remain to be implemented. The probe accepts an optional elapsed time in seconds (0–10).
+
+## Curved junction connectors
+The C++ turn module builds cubic Bezier connectors between lane poses, trims the approach and exit by up to 3m, and samples arc length at 32 intervals. A car traversing a connector reserves its junction and blocks the incoming and outgoing lanes conservatively. Positions and horizontal heading are continuous at the connector ends. This is a provisional kinematic model, not steering or suspension physics; the curve is not validated against exact intersection polygons, and lane poses can still be discontinuous at intermediate polyline bends. No claim of collision-free traffic. Native OpenMW rendering is not connected yet.

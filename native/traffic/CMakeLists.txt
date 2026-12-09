@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 project(LastColonyTraffic LANGUAGES CXX)
-add_library(lc_traffic traffic.cpp motion.cpp)
+add_library(lc_traffic traffic.cpp motion.cpp turn.cpp)
 target_compile_features(lc_traffic PUBLIC cxx_std_17)
 target_include_directories(lc_traffic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 add_executable(lc_traffic_probe probe.cpp)

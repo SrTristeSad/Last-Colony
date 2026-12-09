@@ -51,6 +51,7 @@ const Edge& edgeById(const Graph& g,const std::string& id) {
     return *it;
 }
 Pose pose(const Edge& e,const Vehicle& v,double laneWidth) {
+    if(v.turn) return turnPose(*v.turn);
     if(e.points.size()<2||!std::isfinite(v.distance)||!std::isfinite(laneWidth)||laneWidth<=0)
         throw std::runtime_error("Invalid vehicle pose");
     double d=std::clamp(v.distance,0.,e.length());
