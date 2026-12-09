@@ -21,6 +21,7 @@ def load_module(name):
 preview=load_module("generate-preview")
 traffic=load_module("generate-traffic-demo")
 actor=load_module("generate-humanoid")
+loot=load_module("generate-loot")
 sub,record,cstr=preview.sub,preview.record,preview.cstr
 GAME="lastcolony-startup.omwgame"
 
@@ -100,7 +101,12 @@ def generate(out):
     if not records or records[0][0]!=b"TES3":
         raise ValueError("Expected original traffic fixture")
     base=game_settings()+global_records()+skill_records()+effect_records()+preview.bootstrap_records()
-    body=base+[raw for tag,raw in records[1:]]
+    statics=[raw for tag,raw in records[1:] if tag==b"STAT"]
+    cells=[raw for tag,raw in records[1:] if tag==b"CELL"]
+    if len(cells)!=1 or len(statics)+1!=len(records)-1:
+        raise ValueError("Expected a single original static fixture cell")
+    # The fixture importer writes contiguous reference numbers, one per static.
+    body=base+loot.generate(out)+statics+[loot.append_refs(cells[0][16:],len(statics)+1)]
     header=struct.pack("<fI32s256sI",1.3,1,b"Last Colony",b"Original startup compatibility fixture",len(body))
     (out/GAME).write_bytes(record("TES3",sub("HEDR",header))+b"".join(body))
     # This directory is dedicated to the runtime fixture; remove duplicate master.

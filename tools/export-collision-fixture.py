@@ -1,7 +1,8 @@
 """Extract original static placements from the generated ESM3 test master.
 
 Diagnostic only, not a general ESM parser. Coordinates are engine units.
-Reject non-static refs, rotations and unsupported layouts instead of guessing.
+Known interactive MISC/CONT refs are validated but excluded from this static-only probe.
+Reject unknown refs, rotations and unsupported layouts instead of guessing.
 """
 import argparse
 import math
@@ -30,6 +31,7 @@ def string(value):
 
 def placements(master):
     models={}
+    interactive=set()
     cells=[]
     for tag,body in chunks(Path(master).read_bytes(),16):
         if tag==b"STAT":
@@ -38,9 +40,14 @@ def placements(master):
             p=PurePosixPath(model)
             if p.is_absolute() or ".." in p.parts or "\\" in model or p.suffix!=".dae":
                 raise ValueError("Unsupported model path")
-            if name in models:
+            if name in models or name in interactive:
                 raise ValueError("Duplicate static ID")
             models[name]=model
+        elif tag in (b"MISC",b"CONT"):
+            name=string(dict(chunks(body,8))[b"NAME"])
+            if name in interactive or name in models:
+                raise ValueError("Duplicate interactive ID")
+            interactive.add(name)
         elif tag==b"CELL":
             cells.append(list(chunks(body,8)))
     if len(cells)!=1:
@@ -64,8 +71,10 @@ def placements(master):
         pos=struct.unpack("<6f",group[2][1])
         if not all(math.isfinite(x) for x in pos) or any(pos[3:]):
             raise ValueError("Unsupported position or rotation")
+        if name in interactive:
+            continue
         if name not in models:
-            raise ValueError("Not a known static: "+name)
+            raise ValueError("Not a known object: "+name)
         yield name,models[name],pos[:3]
 
 def export(master,output):

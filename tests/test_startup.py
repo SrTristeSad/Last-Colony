@@ -63,6 +63,8 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(counts[b"MGEF"],143)
             self.assertEqual(counts[b"NPC_"],1)
             self.assertEqual(counts[b"CELL"],1)
+            self.assertEqual(counts[b"MISC"],3)
+            self.assertEqual(counts[b"CONT"],2)
             gmsts={fields(raw)[b"NAME"][0].rstrip(b"\0"):fields(raw) for tag,raw in recs if tag==b"GMST"}
             self.assertAlmostEqual(struct.unpack("<f",gmsts[b"fSwimHeightScale"][b"FLTV"][0])[0],.9,places=5)
             npc=next(fields(raw) for tag,raw in recs if tag==b"NPC_")
@@ -146,9 +148,9 @@ class StartupTests(unittest.TestCase):
                      for tag,raw in records if tag==b"STAT"}
             cell=next(fields(raw) for tag,raw in records if tag==b"CELL")
             refs=[n.rstrip(b"\0").decode() for n in cell[b"NAME"][1:]]
-            self.assertEqual(set(refs),set(statics))
+            self.assertEqual(set(refs),set(statics)|{name for name,_ in startup.loot.PLACEMENTS})
             self.assertEqual(len(refs),len(set(refs)))
-            self.assertEqual(len(refs),9+len(objects))
+            self.assertEqual(len(refs),9+len(objects)+len(startup.loot.PLACEMENTS))
             for name in by_id:
                 modl=statics[name][b"MODL"][0].rstrip(b"\0").decode()
                 self.assertTrue((out/"meshes"/modl).is_file())
@@ -158,6 +160,45 @@ class StartupTests(unittest.TestCase):
             self.assertTrue(all(e["width_m"]==8 and abs(e["length_m"]-60)<1e-6
                                 for e in graph["edges"]))
             self.assertTrue(all(e["id"].startswith("lc_d_road_") for e in graph["edges"]))
+
+    def test_original_loot(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)
+            startup.generate(out)
+            records=list(startup.payload_records((out/startup.GAME).read_bytes()))
+            items={fields(raw)[b"NAME"][0].rstrip(b"\0").decode():fields(raw)
+                   for tag,raw in records if tag==b"MISC"}
+            containers={fields(raw)[b"NAME"][0].rstrip(b"\0").decode():fields(raw)
+                        for tag,raw in records if tag==b"CONT"}
+            self.assertEqual(set(items),{item[0] for item in startup.loot.ITEMS})
+            for item,data in items.items():
+                weight,value,flags=struct.unpack("<fii",data[b"MCDT"][0])
+                self.assertGreater(weight,0)
+                self.assertGreater(value,0)
+                self.assertEqual(flags,0)
+                model=out/"meshes"/data[b"MODL"][0].rstrip(b"\0").decode()
+                self.assertTrue(model.is_file())
+                icon=out/"icons"/data[b"ITEX"][0].rstrip(b"\0").decode()
+                png=icon.read_bytes()
+                self.assertEqual(png[:8],b"\x89PNG\r\n\x1a\n")
+                self.assertEqual(struct.unpack_from(">II",png,16),(32,32))
+            for name,label,capacity,expected in startup.loot.CONTAINERS:
+                data=containers[name]
+                self.assertEqual(struct.unpack("<f",data[b"CNDT"][0])[0],capacity)
+                self.assertEqual(struct.unpack("<I",data[b"FLAG"][0])[0],8)
+                inventory=[]
+                total=0
+                for raw in data[b"NPCO"]:
+                    count,item=struct.unpack("<i32s",raw)
+                    item=item.rstrip(b"\0").decode()
+                    self.assertIn(item,items)
+                    inventory.append((item,count))
+                    total+=count*struct.unpack_from("<f",items[item][b"MCDT"][0])[0]
+                self.assertEqual(inventory,expected)
+                self.assertLess(total,capacity)
+            cell=next(fields(raw) for tag,raw in records if tag==b"CELL")
+            self.assertEqual(len(cell[b"FRMR"]),len(set(cell[b"FRMR"])))
+            self.assertEqual(len(cell[b"NAME"])-1,len(cell[b"FRMR"]))
 
     def test_collision_manifest(self):
         spec=importlib.util.spec_from_file_location("manifest",ROOT/"tools/export-collision-fixture.py")
