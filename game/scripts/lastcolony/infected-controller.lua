@@ -8,6 +8,8 @@ local brain = require('scripts.lastcolony.infected-brain')
 local melee = require('scripts.lastcolony.melee')
 local animation = require('openmw.animation')
 local wander = require('scripts.lastcolony.infected-wander')
+local shelter = require('scripts.lastcolony.shelter')
+local core = require('openmw.core')
 
 local units=69.99125109
 local interval=.25
@@ -16,6 +18,7 @@ local state=brain.new()
 local patrol=wander.new()
 local bite=melee.newBite()
 local heard
+local doorCooldown=0
 
 local function metres(p)
     return {x=p.x/units,y=p.y/units,z=p.z/units}
@@ -46,6 +49,7 @@ local function onUpdate(dt)
     elapsed=elapsed+dt
     if elapsed<interval then return end
     local step=elapsed
+    doorCooldown=math.max(0,doorCooldown-step)
     elapsed=0
     local active=I.AI.getActivePackage()
     local isTravel=active~=nil and active.type=='Travel'
@@ -73,6 +77,14 @@ local function onUpdate(dt)
                     nearby.COLLISION_TYPE.HeightMap,
             })
             obs.visible=not hit.hit
+            local door=hit.hitObject
+            if hit.hit and door and door:isValid() and shelter.doors[door.recordId]
+                and types.Door.isClosed(door) and melee.validRange(obj.position,door.position,2.6)
+                and doorCooldown<=0 then
+                doorCooldown=1.3
+                animation.playLastColonyGesture(self,'bite')
+                core.sendGlobalEvent('LastColonyDoorHit',{door=door,actor=obj})
+            end
         end
     end
     local canBite=obs.alive and obs.visible and player~=nil
@@ -139,5 +151,5 @@ local function noise(data)
 end
 return {engineHandlers={
     onUpdate=onUpdate,
-    onLoad=function() state=brain.new(); patrol=wander.new(); bite=melee.newBite(); elapsed=0; heard=nil end,
+    onLoad=function() state=brain.new(); patrol=wander.new(); bite=melee.newBite(); elapsed=0; heard=nil; doorCooldown=0 end,
 },eventHandlers={LastColonyMeleeHit=hit,LastColonyNoise=noise}}

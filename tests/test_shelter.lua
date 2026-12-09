@@ -1,0 +1,18 @@
+package.path='game/?.lua;'..package.path
+local S=require('scripts.lastcolony.shelter')
+local state=S.new()
+assert(state.health==60 and not state.reinforced)
+assert(not S.hit(state,'player'))
+assert(S.hit(state,'lc_infected_a') and state.health==52)
+assert(S.reinforce(state) and state.health==112 and state.reinforced)
+assert(not S.reinforce(state))
+local saved=S.restore(state)
+assert(saved.health==112 and saved.reinforced)
+assert(S.release(saved) and saved.health==60 and not saved.reinforced)
+for i=1,5 do assert(S.hit(saved,'lc_infected_c')) end
+assert(saved.health==0 and not S.reinforce(saved) and not S.hit(saved,'lc_infected_a'))
+assert(S.restore(saved).health==0)
+assert(S.restore({health=999,reinforced=false}).health==60)
+assert(S.restore(nil).health==60)
+assert(S.panels.lc_shelter_panel_a=='lc_shelter_door_a')
+print('Shelter durability, reinforcement and persistence checks passed')

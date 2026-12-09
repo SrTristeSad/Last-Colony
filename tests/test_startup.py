@@ -68,7 +68,8 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(counts[b"MISC"],10)
             self.assertEqual(counts[b"CLOT"],3)
             self.assertEqual(counts[b"WEAP"],3)
-            self.assertEqual(counts[b"ACTI"],1)
+            self.assertEqual(counts[b"ACTI"],3)
+            self.assertEqual(counts[b"DOOR"],2)
             self.assertEqual(counts[b"CONT"],2)
             gmsts={fields(raw)[b"NAME"][0].rstrip(b"\0"):fields(raw) for tag,raw in recs if tag==b"GMST"}
             self.assertAlmostEqual(struct.unpack("<f",gmsts[b"fSwimHeightScale"][b"FLTV"][0])[0],.9,places=5)
@@ -150,10 +151,10 @@ class StartupTests(unittest.TestCase):
             startup.generate(out)
             records=list(startup.payload_records((out/startup.GAME).read_bytes()))
             statics={fields(raw)[b"NAME"][0].rstrip(b"\0").decode():fields(raw)
-                     for tag,raw in records if tag in (b"STAT",b"ACTI")}
+                     for tag,raw in records if tag in (b"STAT",b"ACTI",b"DOOR")}
             cell=next(fields(raw) for tag,raw in records if tag==b"CELL")
             refs=[n.rstrip(b"\0").decode() for n in cell[b"NAME"][1:]]
-            placed=startup.loot.PLACEMENTS+startup.infected.PLACEMENTS+startup.survival.PLACEMENTS+startup.weapons.PLACEMENTS
+            placed=startup.loot.PLACEMENTS+startup.infected.PLACEMENTS+startup.survival.PLACEMENTS+startup.weapons.PLACEMENTS+startup.shelter.PLACEMENTS
             self.assertEqual(set(refs),set(statics)|{name for name,_ in placed})
             self.assertEqual(len(refs),len(set(refs)))
             self.assertEqual(len(refs),9+len(objects)+len(placed)+len(startup.art.PLACEMENTS))
@@ -166,6 +167,18 @@ class StartupTests(unittest.TestCase):
             self.assertTrue(all(e["width_m"]==8 and abs(e["length_m"]-60)<1e-6
                                 for e in graph["edges"]))
             self.assertTrue(all(e["id"].startswith("lc_d_road_") for e in graph["edges"]))
+
+    def test_shelter_records(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)
+            startup.generate(out)
+            records=list(startup.payload_records((out/startup.GAME).read_bytes()))
+            doors={fields(raw)[b"NAME"][0].rstrip(b"\0").decode():fields(raw)
+                   for tag,raw in records if tag==b"DOOR"}
+            self.assertEqual(set(doors),{"lc_shelter_door_a","lc_shelter_door_b"})
+            for data in doors.values():
+                model=data[b"MODL"][0].rstrip(b"\0").decode()
+                self.assertTrue((out/"meshes"/model).is_file())
 
     def test_original_loot(self):
         with tempfile.TemporaryDirectory() as d:
