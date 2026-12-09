@@ -123,6 +123,17 @@ add_library(openmw-lib STATIC
     ${OPENMW_SOURCES}
 )
 
+# Last Colony: link the traffic core directly into OpenMW; no second engine.
+set(LC_TRAFFIC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../native/traffic")
+target_sources(openmw-lib PRIVATE
+    mwworld/lastcolonytraffic.cpp
+    mwworld/lastcolonytraffic.hpp
+    "${LC_TRAFFIC_DIR}/traffic.cpp"
+    "${LC_TRAFFIC_DIR}/motion.cpp"
+    "${LC_TRAFFIC_DIR}/turn.cpp"
+)
+target_include_directories(openmw-lib PRIVATE "${LC_TRAFFIC_DIR}")
+
 if (MSVC)
     # these TUs take a lot of memory for codegen
     # in CI, they often go over the 8GB memory limit if another cl.exe is running at the same time

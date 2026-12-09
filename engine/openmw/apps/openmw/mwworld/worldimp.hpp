@@ -81,6 +81,7 @@ namespace MWWorld
     class WeatherManager;
     class Player;
     class ProjectileManager;
+    class LastColonyTrafficPreview;
 
     /// \brief The game world and its visual representation
 
@@ -109,6 +110,7 @@ namespace MWWorld
         std::unique_ptr<MWWorld::WeatherManager> mWeatherManager;
         std::unique_ptr<MWWorld::DateTimeManager> mTimeManager;
         std::unique_ptr<ProjectileManager> mProjectileManager;
+        std::unique_ptr<LastColonyTrafficPreview> mLastColonyTraffic;
 
         bool mSky;
         bool mGodMode;

@@ -1,4 +1,7 @@
 #include "worldimp.hpp"
+#include "lastcolonytraffic.hpp"
+
+#include <cstdlib>
 
 #include <charconv>
 #include <vector>
@@ -290,6 +293,21 @@ namespace MWWorld
         mRendering->preloadCommonAssets(*mWeatherStore.get());
 
         mWorldScene = std::make_unique<Scene>(*this, *mRendering.get(), mPhysics.get(), *mNavigator);
+
+        // Explicit development opt-in. The normal OpenMW world is unaffected.
+        if (const char* graph = std::getenv("LC_TRAFFIC_GRAPH"); graph && *graph)
+        {
+            try
+            {
+                mLastColonyTraffic = std::make_unique<LastColonyTrafficPreview>(
+                    *mRendering->getLightRoot()->asGroup(), std::filesystem::path(graph));
+                Log(Debug::Info) << "Last Colony: traffic preview loaded";
+            }
+            catch (const std::exception& e)
+            {
+                Log(Debug::Warning) << "Last Colony: traffic preview disabled: " << e.what();
+            }
+        }
     }
 
     void World::fillGlobalVariables()
@@ -388,6 +406,8 @@ namespace MWWorld
 
     void World::clear()
     {
+        if (mLastColonyTraffic)
+            mLastColonyTraffic->reset();
         mWeatherManager->clear();
         mRendering->clear();
         mProjectileManager->clear();
@@ -1608,6 +1628,28 @@ namespace MWWorld
         mPhysics->debugDraw();
 
         mWorldScene->update(duration);
+
+        if (mLastColonyTraffic)
+        {
+            try
+            {
+                const auto* cell = mWorldScene->getCurrentCell();
+                const bool active = cell && !cell->isExterior()
+                    && cell->getCell()->getId() == ESM::RefId::stringRefId("LC Donor Geometry");
+                if (active)
+                {
+                    const auto player = getPlayerPtr();
+                    mLastColonyTraffic->update(player.getRefData().getPosition().asVec3(), paused ? 0.f : duration);
+                }
+                else
+                    mLastColonyTraffic->reset();
+            }
+            catch (const std::exception& e)
+            {
+                Log(Debug::Warning) << "Last Colony: traffic preview disabled: " << e.what();
+                mLastColonyTraffic.reset();
+            }
+        }
 
         mRendering->update(duration, paused);
 

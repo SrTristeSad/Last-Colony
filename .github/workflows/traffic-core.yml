@@ -6,6 +6,7 @@ on:
     paths:
       - 'native/traffic/**'
       - 'tools/import-3dworld.py'
+      - 'tools/generate-traffic-demo.py'
       - '.github/workflows/traffic-core.yml'
 permissions:
   contents: read
@@ -24,3 +25,11 @@ jobs:
           printf 'kind,owner,index,x1,y1,z1,x2,y2,z2,type,flags\nroad,0,0,10,-4,0,50,4,4,0,0\n' > build/traffic-fixture/roads.csv
           python3 tools/import-3dworld.py build/traffic-fixture/roads.csv --output build/traffic-fixture/data --metres-per-unit 1 --origin 0 0 0
           build/traffic/lc_traffic_probe build/traffic-fixture/data/lastcolony-traffic.lcr
+      - name: Generate original traffic preview loop
+        run: |
+          python3 tools/generate-traffic-demo.py
+          build/traffic/lc_traffic_probe build/traffic-demo/data/lastcolony-traffic.lcr 10
+      - uses: actions/upload-artifact@v4
+        with:
+          name: last-colony-traffic-demo
+          path: build/traffic-demo/data
