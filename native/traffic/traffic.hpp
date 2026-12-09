@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Adaptation of traffic population concepts from OpenRW TrafficDirector.cpp.
+// Original project: https://github.com/rwengine/openrw (see vendor/OpenRW/COPYING).
+#pragma once
+#include <cmath>
+#include <cstddef>
+#include <functional>
+#include <istream>
+#include <string>
+#include <vector>
+
+namespace lc::traffic {
+struct Vec3 { double x{}, y{}, z{}; };
+struct Edge {
+    std::string id, from, to;
+    double width{};
+    bool bidirectional{};
+    std::vector<Vec3> points;
+    double length() const;
+};
+struct Graph {
+    std::vector<Edge> edges;
+    static Graph load(std::istream&);
+};
+struct Vehicle {
+    std::string edge;
+    bool reverse{};
+    double distance{}; // metres along centreline measured from the chosen direction
+    double speed{};    // metres per second
+};
+struct Pose { Vec3 position; double yaw{}; };
+struct SpawnPolicy {
+    double radius{80}, density{1}, laneWidth{3}, speed{8};
+    std::size_t maxCars{10}, maxSpawn{2};
+};
+double separation(Vec3 a, Vec3 b);
+Pose pose(const Edge&, const Vehicle&, double laneWidth=3);
+std::vector<Vehicle> planSpawns(const Graph&, Vec3 camera, const SpawnPolicy&,
+    const std::vector<Vehicle>& existing, const std::vector<Vec3>& otherActors,
+    const std::function<bool(Vec3)>& visible);
+const Edge& edgeById(const Graph&, const std::string&);
+}

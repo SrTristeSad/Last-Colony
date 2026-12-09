@@ -47,8 +47,10 @@ class BridgeTest(unittest.TestCase):
                 "road,0,2,30,0,0,40,2,0,0,0\n",encoding="utf-8")
             self.assertEqual(bridge.convert([p],root/"out",1,(0,0,0)),(6,0))
             graph=json.loads((root/"out"/"lastcolony-traffic.json").read_text())
-            edges=graph["edges"]
-            self.assertEqual(len(edges),3)
+            self.assertTrue((root/"out"/"lastcolony-traffic.lcr").read_text().startswith("LCROADS 1\n3\n"))
+            self.assertEqual(len(graph["edges"]),3)
+            by_id={e["id"]:e for e in graph["edges"]}
+            edges=[by_id[name] for name in ("lc_d_road_0_0_0","lc_d_road_0_1_1","lc_d_road_0_0_2")]
             self.assertEqual(edges[0]["to"],edges[1]["from"])
             self.assertEqual(edges[0]["polyline_m"][1:3],[[4,2,0],[14,2,2]])
             self.assertEqual(edges[1]["polyline_m"][1:3],[[16,4,2],[16,14,0]])

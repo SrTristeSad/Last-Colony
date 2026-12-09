@@ -92,6 +92,17 @@ def make_traffic_graph(roads, intersections, tolerance=.25):
     return {"version":1,"units":"metres","axis_up":"Z","nodes":nodes,"edges":edges,
             "connectivity":"geometric-provisional"}
 
+def write_native_graph(path, graph):
+    # Deliberately simple, versioned interchange; all coordinates are metres.
+    with Path(path).open("w",encoding="ascii",newline="\n") as f:
+        f.write("LCROADS 1\n")
+        f.write(str(len(graph["edges"]))+"\n")
+        for e in graph["edges"]:
+            points=e["polyline_m"]
+            f.write(f'{e["id"]} {e["from"]} {e["to"]} {e["width_m"]:.9g} {int(e["bidirectional"])} {len(points)}\n')
+            for p in points:
+                f.write(" ".join(format(v,".12g") for v in p)+"\n")
+
 def convert(paths, out, scale, origin):
     if not math.isfinite(scale) or scale<=0 or not all(math.isfinite(x) for x in origin):
         raise ValueError("Scale and origin must be finite, scale positive")
@@ -149,7 +160,9 @@ def convert(paths, out, scale, origin):
     records.append(preview.record("CELL",cell))
     header=struct.pack("<fI32s256sI",1.3,1,b"Last Colony",b"3DWorld geometry import prototype",len(records))
     (out/"lastcolony-donor.omwgame").write_bytes(preview.record("TES3",preview.sub("HEDR",header))+b"".join(records))
-    (out/"lastcolony-traffic.json").write_text(json.dumps(make_traffic_graph(roads,intersections),indent=2,sort_keys=True)+"\n",encoding="utf-8")
+    graph=make_traffic_graph(roads,intersections)
+    (out/"lastcolony-traffic.json").write_text(json.dumps(graph,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+    write_native_graph(out/"lastcolony-traffic.lcr",graph)
     return len(refs),skipped
 
 if __name__=="__main__":

@@ -1,0 +1,26 @@
+name: Traffic core checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'native/traffic/**'
+      - 'tools/import-3dworld.py'
+      - '.github/workflows/traffic-core.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cmake -S native/traffic -B build/traffic
+          cmake --build build/traffic --parallel 2
+          ctest --test-dir build/traffic --output-on-failure
+      - name: Exercise Python-to-C++ road graph interchange
+        run: |
+          mkdir -p build/traffic-fixture
+          printf 'kind,owner,index,x1,y1,z1,x2,y2,z2,type,flags\nroad,0,0,10,-4,0,50,4,4,0,0\n' > build/traffic-fixture/roads.csv
+          python3 tools/import-3dworld.py build/traffic-fixture/roads.csv --output build/traffic-fixture/data --metres-per-unit 1 --origin 0 0 0
+          build/traffic/lc_traffic_probe build/traffic-fixture/data/lastcolony-traffic.lcr
