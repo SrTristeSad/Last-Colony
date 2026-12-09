@@ -223,7 +223,20 @@ class StartupTests(unittest.TestCase):
                     (ROOT/"game"/"scripts"/"lastcolony"/name).read_bytes())
             recipe=(out/"scripts"/"lastcolony"/"crafting.lua").read_text()
             ids=set(re.findall(r"'(lc_[a-z_]+)'",recipe))
-            self.assertEqual(ids, {i[0] for i in startup.loot.ITEMS})
+            self.assertEqual(ids, {i[0] for i in startup.loot.ITEMS if i[0]!="lc_ammo"})
+
+    def test_original_combat_audio(self):
+        import wave
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)
+            startup.generate(out)
+            for name in ("shot","reload","ready","empty"):
+                with wave.open(str(out/"sound"/"lastcolony"/(name+".wav")),"rb") as audio:
+                    self.assertEqual(audio.getnchannels(),1)
+                    self.assertEqual(audio.getsampwidth(),2)
+                    self.assertEqual(audio.getframerate(),22050)
+                    self.assertGreater(audio.getnframes(),500)
+                    self.assertTrue(any(audio.readframes(audio.getnframes())))
 
     def test_imported_art_and_original_ui(self):
         with tempfile.TemporaryDirectory() as d:

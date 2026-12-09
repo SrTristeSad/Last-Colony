@@ -4,6 +4,8 @@ local M = {
     acquireRadius = 16,
     retainRadius = 22,
     memorySeconds = 6,
+    hearingRadius = 26,
+    muffledFactor = .45,
     stopDistance = 1.5,
     retargetDistance = 1.5,
 }
@@ -15,6 +17,10 @@ end
 
 local function copy(p)
     return {x=p.x,y=p.y,z=p.z}
+end
+
+function M.canHear(listener,source,muffled)
+    return distance(listener,source)<=M.hearingRadius*(muffled and M.muffledFactor or 1)
 end
 
 function M.new()
@@ -34,13 +40,17 @@ function M.step(state, observation, dt)
             state.lastSeen=copy(target)
             state.unseen=0
             state.mode='pursue'
+        elseif observation.heard then
+            state.lastSeen=copy(observation.heard)
+            state.unseen=0
+            state.mode='investigate'
         elseif state.lastSeen then
             state.unseen=state.unseen+dt
             if state.unseen>=M.memorySeconds or distance(me,state.lastSeen)<=M.stopDistance then
                 state.lastSeen=nil
                 state.mode='idle'
             else
-                state.mode='search'
+                if state.mode~='investigate' then state.mode='search' end
             end
         else
             state.mode='idle'

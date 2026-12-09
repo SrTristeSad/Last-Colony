@@ -233,7 +233,7 @@ namespace MWLua
 
         // Queue render-state changes on the engine's synchronized action path.
         api["playLastColonyGesture"] = [context](const SelfObject& object, const std::string& name) {
-            if (name != "knife" && name != "axe" && name != "bite")
+            if (name != "knife" && name != "axe" && name != "bite" && name != "shot" && name != "reload")
                 throw std::runtime_error("Unknown Last Colony gesture");
             context.mLuaManager->addAction(
                 [object = Object(object), name] {

@@ -61,5 +61,15 @@ int main()
     check(bite.pitch[LeftArm]>1.2&&bite.pitch[RightArm]>1.2,"infected lunge");
     gesture.reset();
     check(!gesture.active(),"reset");
+    for(const auto* name: {"shot","reload"})
+    {
+        check(gesture.start(name),"ranged gesture start");
+        gesture.advance(.10);
+        auto animated=gesture.apply(base,true);
+        check(animated.pitch[RightArm]!=base.pitch[RightArm],"ranged arm motion");
+        check(animated.pitch[RightThigh]==base.pitch[RightThigh],"ranged legs unchanged");
+        gesture.advance(2.);
+        check(!gesture.active(),"ranged recovery");
+    }
     std::cout<<"Gait and gesture tests passed\n";
 }

@@ -35,4 +35,15 @@ o.travelling=true
 assert(brain.step(s,o,.25).kind=='stop','dead actors do not pursue')
 -- Check a saved native travel package is cancelled without any observation.
 assert(brain.step(brain.new(),{position=pos(0),alive=true,travelling=true},.25).kind=='stop')
-print('Infected perception state tests passed')
+assert(brain.canHear(pos(0),pos(24),false))
+assert(not brain.canHear(pos(0),pos(24),true))
+assert(not brain.canHear(pos(0),pos(27),false))
+local hearing=brain.new()
+local sound={position=pos(0),alive=true,travelling=false,visible=false,heard=pos(20)}
+local response=brain.step(hearing,sound,.25)
+assert(response.kind=='travel' and response.goal.x==20 and hearing.mode=='investigate')
+sound.heard=nil; sound.travelling=true; sound.target=pos(23)
+assert(brain.step(hearing,sound,.25)==nil and hearing.lastSeen.x==20)
+for i=1,23 do response=brain.step(hearing,sound,.25) end
+assert(response.kind=='stop' and hearing.mode=='idle')
+print('Infected perception and hearing state tests passed')

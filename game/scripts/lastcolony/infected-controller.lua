@@ -13,6 +13,7 @@ local interval=.25
 local elapsed=0
 local state=brain.new()
 local bite=melee.newBite()
+local heard
 
 local function metres(p)
     return {x=p.x/units,y=p.y/units,z=p.z/units}
@@ -32,7 +33,9 @@ local function onUpdate(dt)
         alive=not types.Actor.isDead(obj),
         travelling=active~=nil and active.type=='Travel',
         visible=false,
+        heard=heard,
     }
+    heard=nil
     local player=nearby.players[1]
     if obs.alive and player and player:isValid() and not types.Actor.isDead(player)
         and player.cell==obj.cell then
@@ -87,7 +90,23 @@ local function hit(data)
     local health=types.Actor.stats.dynamic.health(self)
     health.current=melee.afterHit(health.current,profile.damage)
 end
+local function noise(data)
+    local obj=self.object
+    if not melee.infected(obj.recordId) or types.Actor.isDead(obj)
+        or type(data)~='table' or not data.position or not data.source then return end
+    local source=data.source
+    if not source:isValid() or source.type~=types.Player or not obj.cell
+        or obj.cell.name~='LC Donor Geometry' or source.cell~=obj.cell then return end
+    local at=metres(data.position)
+    local listener=metres(obj.position)
+    if not brain.canHear(listener,at,false) then return end
+    local eye=util.vector3(0,0,1.4*units)
+    local muffled=nearby.castRay(obj.position+eye,data.position+eye,{
+        ignore=obj,collisionType=nearby.COLLISION_TYPE.World+nearby.COLLISION_TYPE.Door+
+            nearby.COLLISION_TYPE.HeightMap}).hit
+    if brain.canHear(listener,at,muffled) then heard=at end
+end
 return {engineHandlers={
     onUpdate=onUpdate,
-    onLoad=function() state=brain.new(); bite=melee.newBite(); elapsed=0 end,
-},eventHandlers={LastColonyMeleeHit=hit}}
+    onLoad=function() state=brain.new(); bite=melee.newBite(); elapsed=0; heard=nil end,
+},eventHandlers={LastColonyMeleeHit=hit,LastColonyNoise=noise}}

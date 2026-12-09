@@ -28,6 +28,7 @@ survival=load_module("generate-survival")
 art=load_module("generate-art")
 ui_art=load_module("generate-ui-art")
 weapons=load_module("generate-weapons")
+combat_audio=load_module("generate-combat-audio")
 sub,record,cstr=preview.sub,preview.record,preview.cstr
 GAME="lastcolony-startup.omwgame"
 SCRIPT_LIST="lastcolony.omwscripts"
@@ -141,6 +142,7 @@ def generate(out):
     cell_body=cell_body.replace(old,new)
     props=art.generate(out,preview)
     ui_art.generate(out)
+    combat_audio.generate(out)
     body=base+loot.generate(out)+survival.generate(out)+infected.records()+weapons.generate(out)+converted+props+[
         loot.append_refs(cell_body,len(statics)+1,
             loot.PLACEMENTS+infected.PLACEMENTS+survival.PLACEMENTS+art.refs()+weapons.PLACEMENTS)]

@@ -30,7 +30,7 @@ namespace lc::actor
     // Upper-body one-shot gestures layered over locomotion. No root motion.
     class Gesture
     {
-        enum class Kind { None, Knife, Axe, Bite };
+        enum class Kind { None, Knife, Axe, Bite, Shot, Reload };
         Kind mKind{Kind::None};
         double mTime{};
         double duration() const
@@ -40,6 +40,8 @@ namespace lc::actor
                 case Kind::Knife: return .58;
                 case Kind::Axe: return .95;
                 case Kind::Bite: return .85;
+                case Kind::Shot: return .24;
+                case Kind::Reload: return 1.4;
                 default: return 0.;
             }
         }
@@ -56,6 +58,8 @@ namespace lc::actor
             if(name=="knife") kind=Kind::Knife;
             else if(name=="axe") kind=Kind::Axe;
             else if(name=="bite") kind=Kind::Bite;
+            else if(name=="shot") kind=Kind::Shot;
+            else if(name=="reload") kind=Kind::Reload;
             if(kind==Kind::None) return false;
             mKind=kind;
             mTime=0.;
@@ -71,6 +75,18 @@ namespace lc::actor
         Pose apply(Pose p,bool firstPerson) const
         {
             if(!active()) return p;
+            if(mKind==Kind::Shot || mKind==Kind::Reload)
+            {
+                // Stylized upper-body feedback only.
+                const double weight=std::sin(3.14159265358979323846*
+                    std::clamp(mTime/duration(),0.,1.));
+                const bool shot=mKind==Kind::Shot;
+                p.pitch[RightArm]+=(shot?.20:-.45)*weight;
+                p.pitch[RightElbow]+=(shot?.13:.45)*weight;
+                p.pitch[LeftArm]+=(shot?.04:.35)*weight;
+                p.pitch[LeftElbow]+=(shot?.04:.38)*weight;
+                return p;
+            }
             const double impact=mKind==Kind::Knife?.18:(mKind==Kind::Axe?.32:.45);
             const double ready=impact*.60;
             const double weight=mTime<ready?smooth(mTime/ready):

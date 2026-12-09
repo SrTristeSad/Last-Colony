@@ -44,6 +44,7 @@ def main():
     p.add_argument("--engine",type=Path,required=True,help="Path to compiled openmw or openmw.exe")
     p.add_argument("--resources",type=Path,required=True,help="Path to OpenMW's installed/built resources directory")
     p.add_argument("--profile",type=Path,default=ROOT/"build/startup/isolated-profile")
+    p.add_argument("--sound",action="store_true",help="Enable audio in the preview")
     p.add_argument("--dry-run",action="store_true",help="Generate files and print command without starting engine")
     a=p.parse_args()
     engine,resources,profile=(x.resolve() for x in (a.engine,a.resources,a.profile))
@@ -56,6 +57,7 @@ def main():
     env=os.environ.copy()
     env["LC_TRAFFIC_GRAPH"]=str(data/"lastcolony-traffic.lcr")
     cmd=command(engine,resources,profile,data)
+    if a.sound: cmd.remove('--no-sound')
     if a.dry_run:
         print("LC_TRAFFIC_GRAPH="+env["LC_TRAFFIC_GRAPH"])
         print(subprocess.list2cmdline(cmd) if os.name=="nt" else shlex.join(cmd))

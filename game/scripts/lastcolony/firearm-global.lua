@@ -36,6 +36,18 @@ local function status(player,force)
             reserve=reserve,reloading=reload~=nil})
     end
 end
+local function feedback(player,name)
+    player:sendEvent('LastColonyGunFeedback',{name=name})
+end
+local function emitNoise(player)
+    local position=player.position
+    for _,actor in pairs(world.activeActors) do
+        if actor~=player and actor.cell==player.cell and rules.infected(actor.recordId)
+            and not types.Actor.isDead(actor) then
+            actor:sendEvent('LastColonyNoise',{source=player,position=position})
+        end
+    end
+end
 local function onUpdate()
     local player,w=equipped()
     if not player then reload=nil; lastStatus=nil; return end
@@ -45,6 +57,7 @@ local function onUpdate()
         for _,entry in ipairs(plan) do entry.item:remove(entry.count) end
         magazine.loaded=ammo.count(magazine.loaded+total)
         reload=nil
+        if total>0 then feedback(player,'ready') end
     end
     status(player)
 end
@@ -61,6 +74,7 @@ local function beginReload(data)
     local _,reserve=stock(player)
     if reserve<=0 then status(player,true); return end
     reload={finish=core.getSimulationTime()+ammo.reloadSeconds}
+    feedback(player,'reload')
     status(player,true)
 end
 local function fire(data)
@@ -71,10 +85,12 @@ local function fire(data)
     local now=core.getSimulationTime()
     if not rules.canSwing('lc_pistol',condition.condition,now,previous) then return end
     local remaining,ok=ammo.spend(magazine.loaded)
-    if not ok then status(player,true); return end
+    if not ok then feedback(player,'empty'); status(player,true); return end
     magazine.loaded=remaining
     previous=now
     condition.condition=math.max(0,condition.condition-profile.wear)
+    feedback(player,'shot')
+    emitNoise(player)
     local target=data.target
     if target and target:isValid() and target.cell==player.cell and rules.infected(target.recordId)
         and not types.Actor.isDead(target)

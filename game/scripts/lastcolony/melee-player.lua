@@ -9,6 +9,7 @@ local util=require('openmw.util')
 local I=require('openmw.interfaces')
 local ui=require('openmw.ui')
 local animation=require('openmw.animation')
+local ambient=require('openmw.ambient')
 local rules=require('scripts.lastcolony.melee')
 local held=false
 local overridden=false
@@ -108,7 +109,18 @@ local function showAmmo(data)
         ammoWidget:update()
     end
 end
+local function gunFeedback(data)
+    if type(data)~='table' then return end
+    local name=data.name
+    if name~='shot' and name~='reload' and name~='ready' and name~='empty' then return end
+    local w=types.Actor.getEquipment(self.object,types.Actor.EQUIPMENT_SLOT.CarriedRight)
+    if not w or w.recordId~='lc_pistol' then return end
+    if core.sound.isEnabled() then
+        ambient.playSoundFile('sound/lastcolony/'..name..'.wav',{volume=.65,scale=false})
+    end
+    if name=='shot' or name=='reload' then animation.playLastColonyGesture(self,name) end
+end
 return {engineHandlers={onFrame=onFrame,onLoad=function()
     held=false; previous=nil; pending=nil; reloadHeld=false; override(false)
     if ammoWidget then ammoWidget:destroy(); ammoWidget=nil end
-end},eventHandlers={LastColonyBite=bitten,LastColonyAmmo=showAmmo}}
+end},eventHandlers={LastColonyBite=bitten,LastColonyAmmo=showAmmo,LastColonyGunFeedback=gunFeedback}}
