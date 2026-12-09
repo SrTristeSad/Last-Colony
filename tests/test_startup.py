@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import struct
+import re
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -72,12 +73,25 @@ class StartupTests(unittest.TestCase):
             models=out/"meshes"/"lastcolony"/"actors"
             for name in ("survivor.dae","survivor-first.dae"):
                 tree=ET.parse(models/name)
-                nodes={n.attrib["name"]:n for n in tree.findall(".//c:node",ns)}
+                all_nodes=tree.findall(".//c:node",ns)
+                nodes={n.attrib["name"]:n for n in all_nodes}
+                self.assertEqual(len(nodes),len(all_nodes))
+                for node in all_nodes:
+                    self.assertEqual(node.attrib["id"],node.attrib["name"])
+                    self.assertRegex(node.attrib["name"],r"^[A-Za-z_][A-Za-z0-9_.-]*$")
                 self.assertIn("Camera",nodes)
-                self.assertIn("Bip01 Head",nodes)
-                self.assertIn("Bip01 L UpperArm",nodes)
+                self.assertIn("Head",nodes)
+                self.assertIn("Bip01_L_UpperArm",nodes)
                 self.assertEqual("Collision" in nodes,name=="survivor.dae")
-                self.assertEqual("Bip01 L Thigh" in nodes,name=="survivor.dae")
+                self.assertEqual("Bip01_L_Thigh" in nodes,name=="survivor.dae")
+                # Read the shared C++ contract so XML and native binder cannot
+                # silently diverge when a joint name is changed.
+                header=(ROOT/"engine/openmw/apps/openmw/mwrender/lastcolonygait.hpp").read_text(encoding="utf-8")
+                names=re.search(r"jointNames\s*=\s*\{([^}]+)\}",header).group(1)
+                expected=re.findall(r'"([^"]+)"',names)
+                self.assertEqual(len(expected),12)
+                for i,joint in enumerate(expected):
+                    self.assertEqual(joint in nodes,name=="survivor.dae" or i<6)
                 geometries=tree.findall(".//c:geometry",ns)
                 self.assertGreater(len(geometries),4)
                 for g in geometries:

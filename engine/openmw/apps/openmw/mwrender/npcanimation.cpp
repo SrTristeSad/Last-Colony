@@ -733,31 +733,26 @@ namespace MWRender
 
     void NpcAnimation::bindLcJoints()
     {
-        static constexpr std::array<std::string_view, lc::actor::Count> names = {
-            "Bip01", "Bip01 Spine", "Bip01 L UpperArm", "Bip01 R UpperArm",
-            "Bip01 L Forearm", "Bip01 R Forearm", "Bip01 L Thigh", "Bip01 R Thigh",
-            "Bip01 L Calf", "Bip01 R Calf", "Bip01 L Foot", "Bip01 R Foot"
-        };
         const auto& nodes = getNodeMap();
+        const auto& names = lc::actor::jointNames;
         for (std::size_t i = 0; i < names.size(); ++i)
         {
+            if (mViewMode == VM_FirstPerson
+                && !lc::actor::presentInFirstPerson(static_cast<lc::actor::Joint>(i)))
+                continue;
             auto it = nodes.find(names[i]);
             if (it == nodes.end())
             {
-                // COLLADA loaders may use either node name or XML id.
-                std::string id(names[i]);
-                std::replace(id.begin(), id.end(), ' ', '_');
-                it = nodes.find(id);
-            }
-            if (it == nodes.end())
+                Log(Debug::Warning) << "Last Colony: missing preview joint " << names[i];
                 continue;
+            }
             auto& joint = mLcJoints[i];
             joint.node = it->second.get();
             joint.rest = joint.node->getMatrix();
             joint.node->setDataVariance(osg::Object::DYNAMIC);
         }
-        if (!mLcJoints[lc::actor::Pelvis].node)
-            Log(Debug::Warning) << "Last Colony: preview root joint not found";
+        if (const auto* camera = getNode("Camera"); !camera)
+            Log(Debug::Warning) << "Last Colony: preview camera node not found";
     }
 
     void NpcAnimation::updateLcGait(float seconds)

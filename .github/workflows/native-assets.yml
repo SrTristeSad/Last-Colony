@@ -6,6 +6,7 @@ on:
     paths:
       - 'native/assets/**'
       - 'engine/openmw/components/resource/daestream.hpp'
+      - 'engine/openmw/apps/openmw/mwrender/lastcolonygait.hpp'
       - 'tools/generate-*.py'
       - 'tools/import-3dworld.py'
       - '.github/workflows/native-assets.yml'

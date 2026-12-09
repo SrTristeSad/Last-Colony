@@ -63,7 +63,10 @@ def build(path,first_person=False):
         el(mat,"instance_effect",{"url":"#"+name+"-fx"})
     def vec(v): return " ".join(f"{x*UNIT:.7f}" for x in v)
     def joint(parent,name,translation):
-        n=el(parent,"node",{"id":name.replace(" ","_"),"name":name,"type":"NODE"})
+        # COLLADA 1.4.1 node name/id are NCNames. The OSG reader prefers
+        # name over id, so both must use the same space-free identifier.
+        identifier=name.replace(" ","_")
+        n=el(parent,"node",{"id":identifier,"name":identifier,"type":"NODE"})
         # A named rotation keeps a separate pivot even when at rest.
         el(n,"translate",{"sid":"location"},vec(translation))
         el(n,"rotate",{"sid":"rotateX"},"1 0 0 0")
@@ -89,7 +92,7 @@ def build(path,first_person=False):
     spine=joint(pelvis,"Bip01 Spine",(0,0,.13))
     chest=joint(spine,"Bip01 Spine1",(0,0,.25))
     neck=joint(chest,"Bip01 Neck",(0,0,.18))
-    head=joint(neck,"Bip01 Head",(0,0,.12))
+    head=joint(neck,"Head",(0,0,.12))
     joint(head,"Camera",(0,.035,.055))
     if not first_person:
         part(pelvis,"pelvis",(0,0,0),(.19,.125,.14),"pants")

@@ -22,6 +22,7 @@
 #include <osgDB/Registry>
 #include <btBulletCollisionCommon.h>
 #include "daestream.hpp"
+#include "lastcolonygait.hpp"
 
 namespace fs=std::filesystem;
 constexpr double units=69.99125109;
@@ -69,14 +70,9 @@ struct Names : osg::NodeVisitor
         joints.emplace(n.getName(),&n);
         remember(n);
     }
-    osg::MatrixTransform* joint(std::string name) const
+    osg::MatrixTransform* joint(std::string_view name) const
     {
-        auto it=joints.find(name);
-        if(it==joints.end())
-        {
-            std::replace(name.begin(),name.end(),' ','_');
-            it=joints.find(name);
-        }
+        const auto it=joints.find(std::string(name));
         return it==joints.end()?nullptr:it->second;
     }
 };
@@ -131,13 +127,17 @@ void actor(osg::Node& root,bool first)
 {
     Names names;
     root.accept(names);
-    const std::array<std::string,6> upper={"Bip01","Bip01 Spine","Bip01 L UpperArm",
-        "Bip01 R UpperArm","Bip01 L Forearm","Bip01 R Forearm"};
-    const std::array<std::string,6> lower={"Bip01 L Thigh","Bip01 R Thigh",
-        "Bip01 L Calf","Bip01 R Calf","Bip01 L Foot","Bip01 R Foot"};
-    for(const auto& name:upper) require(names.joint(name)!=nullptr,"Missing movable joint: "+name);
-    for(const auto& name:lower)
-        require((names.joint(name)!=nullptr)==!first,"Unexpected leg joint: "+name);
+    // Print the actual imported names even if a later assertion fails.
+    for(const auto& [name,node]:names.joints)
+        std::cout<<"Imported transform: "<<name<<"\n";
+    for(std::size_t i=0;i<lc::actor::jointNames.size();++i)
+    {
+        const auto name=lc::actor::jointNames[i];
+        const bool expected=!first||lc::actor::presentInFirstPerson(static_cast<lc::actor::Joint>(i));
+        require((names.joint(name)!=nullptr)==expected,
+                "Unexpected or missing movable joint: "+std::string(name));
+    }
+    require(names.joint("Head")!=nullptr,"Missing native Head transform");
     auto* camera=names.joint("Camera");
     require(camera!=nullptr,"Missing camera transform");
     const auto paths=camera->getParentalNodePaths();
@@ -156,7 +156,22 @@ void actor(osg::Node& root,bool first)
         collision->second->setNodeMask(0);
         bounds(*collision->second,{-.32,-.32,0},{.32,.32,1.8},"actor collider");
     }
-    std::cout<<(first?"First":"Third")<<"-person model: named joints and camera OK\n";
+    // Verify the actual loaded hierarchy moves a child when its parent
+    // pivot rotates, then restore the bind pose.
+    auto* shoulder=names.joint("Bip01_L_UpperArm");
+    auto* hand=names.joint("Bip01_L_Hand");
+    require(shoulder&&hand,"Missing shoulder or hand transform");
+    const auto handPosition=[&] {
+        return osg::computeLocalToWorld(hand->getParentalNodePaths().front()).getTrans();
+    };
+    const auto before=handPosition();
+    const auto rest=shoulder->getMatrix();
+    shoulder->setMatrix(osg::Matrix::rotate(.5,1.,0.,0.)*rest);
+    const auto after=handPosition();
+    require((after-before).length()/units>.1,"Arm hierarchy did not move with pivot");
+    shoulder->setMatrix(rest);
+    require((handPosition()-before).length()/units<.001,"Restoring pivot did not restore hand");
+    std::cout<<(first?"First":"Third")<<"-person model: named joints, camera and pivot motion OK\n";
 }
 
 int main(int argc,char** argv)
