@@ -26,5 +26,23 @@ int main() {
     std::istringstream bad("LCROADS 1\n1\nx A A 8 1 2\n0 0 0\n1 0 0\n");
     bool rejected=false;try { Graph::load(bad); } catch(const std::runtime_error&) { rejected=true; }
     check(rejected,"bad graph rejected");
+    std::vector<Vehicle> moving{{"a",false,g.edges[0].length()-1,3}};
+    advanceTraffic(g,moving,1);
+    check(moving[0].edge=="b"&&!moving[0].reverse&&moving[0].distance>0,"junction transition");
+    std::vector<Vehicle> queue{{"a",false,8,8},{"a",false,14,0}};
+    advanceTraffic(g,queue,.5);
+    check(queue[1].distance-queue[0].distance>=5-1e-6,"following gap");
+    std::vector<Vehicle> blockedExit{{"a",false,g.edges[0].length()-2,3},{"b",false,0,0}};
+    DrivePolicy slow; slow.acceleration=.01;
+    advanceTraffic(g,blockedExit,1,slow);
+    check(blockedExit[0].edge=="a","blocked outgoing lane");
+    std::vector<Vehicle> deadEnd{{"b",false,g.edges[1].length()-2,3}};
+    advanceTraffic(g,deadEnd,3);
+    check(deadEnd[0].edge=="b"&&deadEnd[0].speed<1e-6,"dead end stop");
+    std::istringstream oneWay("LCROADS 1\n2\na A B 8 1 2\n0 0 0\n20 0 0\nb C B 8 0 2\n40 0 0\n20 0 0\n");
+    auto directed=Graph::load(oneWay);
+    std::vector<Vehicle> wrongWay{{"a",false,18,3}};
+    advanceTraffic(directed,wrongWay,3);
+    check(wrongWay[0].edge=="a"&&wrongWay[0].speed<1e-6,"one-way restriction");
     std::cout<<"Traffic tests passed\n";
 }

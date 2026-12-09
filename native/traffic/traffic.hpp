@@ -33,6 +33,13 @@ struct SpawnPolicy {
     double radius{80}, density{1}, laneWidth{3}, speed{8};
     std::size_t maxCars{10}, maxSpawn{2};
 };
+struct DrivePolicy {
+    double cruiseSpeed{8}, acceleration{2}, braking{4}, junctionSpeed{3};
+    double minimumGap{5}, laneWidth{3};
+};
+// Deterministic kinematic prototype; does not own rendering or physics objects.
+void advanceTraffic(const Graph&, std::vector<Vehicle>&, double seconds,
+                    const DrivePolicy& = {});
 double separation(Vec3 a, Vec3 b);
 Pose pose(const Edge&, const Vehicle&, double laneWidth=3);
 std::vector<Vehicle> planSpawns(const Graph&, Vec3 camera, const SpawnPolicy&,
