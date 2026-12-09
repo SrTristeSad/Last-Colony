@@ -14,6 +14,7 @@
 
 #include <osg/Drawable>
 #include <osg/Group>
+#include <osg/Geometry>
 #include <osg/MatrixTransform>
 #include <osg/NodeVisitor>
 #include <osg/Transform>
@@ -74,6 +75,23 @@ struct Names : osg::NodeVisitor
     {
         const auto it=joints.find(std::string(name));
         return it==joints.end()?nullptr:it->second;
+    }
+};
+
+struct NormalCheck : osg::NodeVisitor
+{
+    std::size_t geometries{};
+    NormalCheck():NodeVisitor(TRAVERSE_ALL_CHILDREN) {}
+    void apply(osg::Drawable& drawable) override
+    {
+        auto* geometry=drawable.asGeometry();
+        if(!geometry) return;
+        ++geometries;
+        const auto* normals=dynamic_cast<const osg::Vec3Array*>(geometry->getNormalArray());
+        require(normals&&!normals->empty(),"Missing imported vertex normals");
+        for(const auto& normal:*normals)
+            require(std::isfinite(normal.length())&&std::abs(normal.length()-1)<.002,
+                    "Imported normal is not a unit direction");
     }
 };
 
@@ -189,12 +207,15 @@ int main(int argc,char** argv)
         {
             if(!e.is_regular_file()||e.path().extension()!=".dae") continue;
             auto node=load(e.path());
+            NormalCheck normals;
+            node->accept(normals);
+            require(normals.geometries>0,"No geometry for normal validation");
             Triangles triangles;
             node->accept(triangles);
             require(triangles.mesh.getNumTriangles()>0,"Empty mesh: "+e.path().string());
             ++count;
             std::cout<<"Loaded "<<e.path().filename().string()<<": "
-                     <<triangles.mesh.getNumTriangles()<<" triangles\n";
+                     <<triangles.mesh.getNumTriangles()<<" triangles; normals OK\n";
         }
         require(count>=16,"Expected startup assets");
         auto road=load(root/"donor"/"lc_d_road_0_0_0.dae");

@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import struct
+import math
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -42,8 +43,14 @@ class PreviewTest(unittest.TestCase):
                 tri=tree.find(".//c:triangles",ns)
                 points=tree.find(".//c:float_array",ns)
                 indices=[int(v) for v in tri.find("c:p",ns).text.split()]
-                self.assertEqual(len(indices),3*int(tri.attrib["count"]))
-                self.assertLess(max(indices),int(points.attrib["count"])//3)
+                self.assertEqual(len(indices),6*int(tri.attrib["count"]))
+                self.assertLess(max(indices[::2]),int(points.attrib["count"])//3)
+                normals=tree.find(".//c:float_array[@id='normals-array']",ns)
+                self.assertLess(max(indices[1::2]),int(normals.attrib["count"])//3)
+                self.assertEqual(tri.find("c:input[@semantic='NORMAL']",ns).attrib["offset"],"1")
+                vectors=list(map(float,normals.text.split()))
+                for i in range(0,len(vectors),3):
+                    self.assertAlmostEqual(math.sqrt(sum(x*x for x in vectors[i:i+3])),1,places=7)
             cell=list(chunks(records[-1][1],8))
             self.assertEqual(records[-1][0],b"CELL")
             refs=[data for tag,data in cell[3:] if tag==b"NAME"]
@@ -63,6 +70,17 @@ class PreviewTest(unittest.TestCase):
             self.assertEqual(npc[b"RNAM"],race[b"NAME"])
             self.assertEqual(npc[b"CNAM"],klass[b"NAME"])
             self.assertEqual(npc[b"NAME"],b"player\0")
+    def test_flat_normal_orientation(self):
+        # Every convex prism face should point away from its centre.
+        for name,mesh,_,_ in preview.scene():
+            vertices,triangles=mesh
+            center=[sum(p[i] for p in vertices)/len(vertices) for i in range(3)]
+            for (a,b,c),n in zip(triangles,preview.face_normals(mesh)):
+                midpoint=[(vertices[a][i]+vertices[b][i]+vertices[c][i])/3 for i in range(3)]
+                self.assertGreater(sum((midpoint[i]-center[i])*n[i] for i in range(3)),0,name)
+        with self.assertRaises(ValueError):
+            preview.face_normals(([(0,0,0),(1,0,0),(2,0,0)],[(0,1,2)]))
+
     def test_roof_geometry(self):
         objects={name:mesh for name,mesh,_,_ in preview.scene()}
         for name in ("lc_roof_left","lc_roof_right"):

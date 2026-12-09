@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import struct
+import math
 import re
 import tempfile
 import unittest
@@ -99,8 +100,18 @@ class StartupTests(unittest.TestCase):
                     self.assertEqual(len(arr.text.split()),int(arr.attrib["count"]))
                     tri=g.find(".//c:triangles",ns)
                     ids=list(map(int,tri.find("c:p",ns).text.split()))
-                    self.assertEqual(len(ids),3*int(tri.attrib["count"]))
-                    self.assertLess(max(ids),int(arr.attrib["count"])//3)
+                    self.assertEqual(len(ids),6*int(tri.attrib["count"]))
+                    self.assertLess(max(ids[::2]),int(arr.attrib["count"])//3)
+                    normal_id=tri.find("c:input[@semantic='NORMAL']",ns).attrib["source"][1:]
+                    normal_arr=g.find(f".//c:source[@id='{normal_id}']/c:float_array",ns)
+                    nv=list(map(float,normal_arr.text.split()))
+                    self.assertEqual(len(nv),int(normal_arr.attrib["count"]))
+                    self.assertLess(max(ids[1::2]),len(nv)//3)
+                    for i in range(0,len(nv),3):
+                        self.assertAlmostEqual(math.sqrt(sum(x*x for x in nv[i:i+3])),1,places=7)
+                    if g.attrib["id"]!="collision-box-geo":
+                        self.assertEqual(ids[::2],ids[1::2])
+                        self.assertEqual(len(nv),int(arr.attrib["count"]))
             tree=ET.parse(models/"survivor.dae")
             c=tree.find(".//c:geometry[@id='collision-box-geo']//c:float_array",ns)
             values=list(map(float,c.text.split()))
@@ -109,6 +120,18 @@ class StartupTests(unittest.TestCase):
             self.assertAlmostEqual(max(values[0::3])/scale,.32,places=5)
             self.assertAlmostEqual(min(values[2::3]),0,places=5)
             self.assertAlmostEqual(max(values[2::3])/scale,1.8,places=5)
+    def test_ellipsoid_smooth_normals(self):
+        center=(.2,-.1,.3)
+        radii=(.1,.2,.3)
+        mesh=startup.actor.ellipsoid(center,radii)
+        smooth=[tuple((p[i]-center[i])/(radii[i]**2) for i in range(3)) for p in mesh[0]]
+        normals,_=startup.preview.normal_indices(mesh,smooth)
+        for p,n in zip(mesh[0],normals):
+            self.assertGreater(sum((p[i]-center[i])*n[i] for i in range(3)),0)
+        for indices,n in zip(mesh[1],startup.preview.face_normals(mesh)):
+            for i in indices:
+                self.assertGreater(sum(a*b for a,b in zip(normals[i],n)),0)
+
     def test_no_missing_numeric_settings(self):
         source=startup.DEFAULTS.read_text(encoding="utf-8")
         self.assertEqual(len(startup.numeric_defaults(source,"Floats",258,float)),258)

@@ -71,7 +71,7 @@ def build(path,first_person=False):
         el(n,"translate",{"sid":"location"},vec(translation))
         el(n,"rotate",{"sid":"rotateX"},"1 0 0 0")
         return n
-    def attach(parent,name,mesh,material):
+    def attach(parent,name,mesh,material,smooth_normals=None):
         verts,tris=mesh
         gid=name+"-geo"
         g=el(el(geometries,"geometry",{"id":gid}),"mesh")
@@ -79,15 +79,28 @@ def build(path,first_person=False):
         el(src,"float_array",{"id":gid+"-array","count":str(len(verts)*3)},vec([v for p in verts for v in p]))
         acc=el(el(src,"technique_common"),"accessor",{"source":"#"+gid+"-array","count":str(len(verts)),"stride":"3"})
         for axis in "XYZ": el(acc,"param",{"name":axis,"type":"float"})
+        normals,pairs=preview.normal_indices(mesh,smooth_normals)
+        normal_src=el(g,"source",{"id":gid+"-normal"})
+        el(normal_src,"float_array",{"id":gid+"-normal-array","count":str(len(normals)*3)},
+           " ".join(f"{x:.9f}" for n in normals for x in n))
+        normal_acc=el(el(normal_src,"technique_common"),"accessor",
+                      {"source":"#"+gid+"-normal-array","count":str(len(normals)),"stride":"3"})
+        for axis in "XYZ": el(normal_acc,"param",{"name":axis,"type":"float"})
         vs=el(g,"vertices",{"id":gid+"-vertices"})
         el(vs,"input",{"semantic":"POSITION","source":"#"+gid+"-pos"})
         ts=el(g,"triangles",{"count":str(len(tris)),"material":"paint"})
         el(ts,"input",{"semantic":"VERTEX","source":"#"+gid+"-vertices","offset":"0"})
-        el(ts,"p",value=" ".join(str(i) for t in tris for i in t))
+        el(ts,"input",{"semantic":"NORMAL","source":"#"+gid+"-normal","offset":"1"})
+        el(ts,"p",value=" ".join(map(str,pairs)))
         instance=el(parent,"instance_geometry",{"url":"#"+gid})
         el(el(el(instance,"bind_material"),"technique_common"),"instance_material",{"symbol":"paint","target":"#"+material})
     def part(node,name,center,radii,mat):
-        attach(node,name,ellipsoid(center,radii),mat)
+        mesh=ellipsoid(center,radii)
+        # The ellipsoid gradient gives a smooth outward normal even for
+        # nonuniform radii. Do not scale these direction vectors by UNIT.
+        smooth=[tuple((p[i]-center[i])/(radii[i]**2) for i in range(3))
+                for p in mesh[0]]
+        attach(node,name,mesh,mat,smooth)
     pelvis=joint(scene,"Bip01",(0,0,.94))
     spine=joint(pelvis,"Bip01 Spine",(0,0,.13))
     chest=joint(spine,"Bip01 Spine1",(0,0,.25))

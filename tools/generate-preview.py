@@ -4,6 +4,7 @@ The cell is deliberately not a complete game: no player/race/animation records.
 All dimensions and placements are authored in metres, Z up.
 """
 import argparse
+import math
 from pathlib import Path
 import struct
 
@@ -33,12 +34,42 @@ def prism(profile, y0, y1):
 def box(width, depth, height):
     return prism([(0,0),(width,0),(width,height),(0,height)],0,depth)
 
+def normalized(v):
+    length=math.sqrt(sum(x*x for x in v))
+    if not math.isfinite(length) or length<=1e-12:
+        raise ValueError("Degenerate or nonfinite normal")
+    return tuple(x/length for x in v)
+
+def face_normals(mesh):
+    """One outward normal per oriented triangle, in unscaled mesh space."""
+    vertices, triangles = mesh
+    normals=[]
+    for a,b,c in triangles:
+        u=[vertices[b][i]-vertices[a][i] for i in range(3)]
+        v=[vertices[c][i]-vertices[a][i] for i in range(3)]
+        normals.append(normalized((u[1]*v[2]-u[2]*v[1],
+                                   u[2]*v[0]-u[0]*v[2],
+                                   u[0]*v[1]-u[1]*v[0])))
+    return normals
+
+def normal_indices(mesh, smooth=None):
+    """Return normal vectors and paired COLLADA position/normal indices."""
+    _, triangles=mesh
+    normals=face_normals(mesh) if smooth is None else [normalized(n) for n in smooth]
+    if smooth is not None and len(normals)!=len(mesh[0]):
+        raise ValueError("Expected one smooth normal per vertex")
+    indices=[value for i,triangle in enumerate(triangles) for j in triangle
+             for value in (j,i if smooth is None else j)]
+    return normals,indices
+
 def dae(mesh, color):
     vertices, triangles = mesh
     # COLLADA uses native engine units here. Unit metadata is 1 so that
     # loaders do not apply an additional metres-to-units conversion.
     coords = " ".join(f"{v*UNITS_PER_METRE:.6f}" for point in vertices for v in point)
-    indices = " ".join(str(i) for tri in triangles for i in tri)
+    normals, pairs = normal_indices(mesh)
+    normal_values = " ".join(f"{v:.9f}" for n in normals for v in n)
+    indices = " ".join(map(str,pairs))
     rgb = " ".join(map(str, color))
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
@@ -47,8 +78,9 @@ def dae(mesh, color):
  <library_materials><material id="paint"><instance_effect url="#paint-fx"/></material></library_materials>
  <library_geometries><geometry id="shape"><mesh>
  <source id="positions"><float_array id="positions-array" count="{len(vertices)*3}">{coords}</float_array><technique_common><accessor source="#positions-array" count="{len(vertices)}" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
+ <source id="normals"><float_array id="normals-array" count="{len(normals)*3}">{normal_values}</float_array><technique_common><accessor source="#normals-array" count="{len(normals)}" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
  <vertices id="vertices"><input semantic="POSITION" source="#positions"/></vertices>
- <triangles material="surface" count="{len(triangles)}"><input semantic="VERTEX" source="#vertices" offset="0"/><p>{indices}</p></triangles>
+ <triangles material="surface" count="{len(triangles)}"><input semantic="VERTEX" source="#vertices" offset="0"/><input semantic="NORMAL" source="#normals" offset="1"/><p>{indices}</p></triangles>
  </mesh></geometry></library_geometries>
  <library_visual_scenes><visual_scene id="scene"><node id="object"><instance_geometry url="#shape"><bind_material><technique_common><instance_material symbol="surface" target="#paint"/></technique_common></bind_material></instance_geometry></node></visual_scene></library_visual_scenes>
  <scene><instance_visual_scene url="#scene"/></scene>

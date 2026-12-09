@@ -59,6 +59,15 @@ class BridgeTest(unittest.TestCase):
             verts,_=bridge.road_mesh([10,2,2],0,1)
             self.assertEqual([p[2] for p in verts[4:]],[2,0,0,2])
             self.assertAlmostEqual(verts[0][2],1.88)
+            for axis in (0,1):
+                for reverse in (0,1):
+                    mesh=bridge.road_mesh([10,2,2],axis,reverse)
+                    normals=bridge.preview.face_normals(mesh)
+                    self.assertLess(normals[0][2],0)
+                    self.assertGreater(normals[2][2],0)
+                    # Surface normal follows the slope, not a flat vertical approximation.
+                    self.assertGreater(abs(normals[2][axis]),.1)
+                    self.assertGreater(normals[2][axis] if reverse else -normals[2][axis],0)
     def test_height_separation(self):
         graph=bridge.make_traffic_graph(
             [("bridge",0,2,[[4,2,5],[14,2,5]])],
