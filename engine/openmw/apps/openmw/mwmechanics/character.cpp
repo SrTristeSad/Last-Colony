@@ -2819,7 +2819,7 @@ namespace MWMechanics
         }
 
         MWMechanics::CreatureStats& cStats = mPtr.getClass().getCreatureStats(mPtr);
-        if (isAnimPlaying(mCurrentDeath))
+        if (isAnimPlaying(mCurrentDeath) || (mAnimation && mAnimation->isLastColonyCollapsePlaying()))
             return Result_DeathAnimPlaying;
         if (!cStats.isDeathAnimationFinished())
         {

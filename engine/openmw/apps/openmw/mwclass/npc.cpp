@@ -832,7 +832,7 @@ namespace MWClass
         // Their native inventory is opened only after death.
         if (lc::actor::infectedModel(ptr.get<ESM::NPC>()->mBase->mId))
         {
-            if (stats.isDead() && actor == MWMechanics::getPlayer())
+            if (stats.isDead() && stats.isDeathAnimationFinished() && actor == MWMechanics::getPlayer())
                 return std::make_unique<MWWorld::ActionOpen>(ptr);
             return std::make_unique<MWWorld::FailedAction>();
         }

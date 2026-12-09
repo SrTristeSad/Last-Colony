@@ -451,6 +451,7 @@ namespace MWRender
         virtual osg::Vec3f runAnimation(float duration);
         // Optional original Last Colony procedural upper-body gesture.
         virtual void playLastColonyGesture(std::string_view) {}
+        virtual bool isLastColonyCollapsePlaying() const { return false; }
 
         void setLoopingEnabled(std::string_view groupname, bool enabled);
 

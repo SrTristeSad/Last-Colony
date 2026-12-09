@@ -71,5 +71,26 @@ int main()
         gesture.advance(2.);
         check(!gesture.active(),"ranged recovery");
     }
-    std::cout<<"Gait and gesture tests passed\n";
+    Collapse collapse;
+    check(!collapse.finished(),"collapse starts upright");
+    Pose standing{};
+    auto start=collapse.apply(standing);
+    check(start.pitch[Pelvis]==0&&start.bob==0,"upright collapse start");
+    collapse.advance(.4);
+    auto halfway=collapse.apply(standing);
+    check(halfway.pitch[Pelvis]>.7&&halfway.pitch[Pelvis]<.9,"halfway fall");
+    check(halfway.bob<0&&halfway.bob>-.7,"lowering");
+    collapse.advance(.4);
+    auto dead=collapse.apply(walk);
+    check(collapse.finished()&&std::abs(dead.pitch[Pelvis]-1.5707963267948966)<1e-9,"horizontal final pose");
+    check(std::abs(dead.bob+.70)<1e-9&&dead.pitch[LeftThigh]==0,"settled corpse");
+    collapse.advance(5.);
+    check(collapse.apply(walk).pitch==dead.pitch,"persistent death pose");
+    collapse.reset();
+    collapse.advance(0.,true);
+    check(collapse.finished(),"loaded finished death restores pose");
+    collapse.reset();
+    collapse.advance(-1.);
+    check(collapse.progress()==0,"invalid time ignored");
+    std::cout<<"Gait, gesture and collapse tests passed\n";
 }

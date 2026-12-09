@@ -194,6 +194,31 @@ void actor(osg::Node& root,bool first)
     std::cout<<(first?"First":"Third")<<"-person model: named joints, camera and pivot motion OK\n";
 }
 
+// Validate the settled pose on the imported rigid skeleton. This verifies
+// visual transforms, not Bullet collision or corpse activation.
+void corpsePose(osg::Node& root)
+{
+    Names names;
+    root.accept(names);
+    auto* pelvis=names.joint("Bip01");
+    auto* head=names.joint("Head");
+    auto* foot=names.joint("Bip01_R_Foot");
+    require(pelvis&&head&&foot,"Missing corpse joints");
+    const auto rest=pelvis->getMatrix();
+    lc::actor::Collapse collapse;
+    collapse.advance(1.);
+    auto pose=collapse.apply(lc::actor::Pose{});
+    auto matrix=osg::Matrix::rotate(pose.pitch[lc::actor::Pelvis],1.,0.,0.)*rest;
+    matrix.setTrans(matrix.getTrans()+osg::Vec3d(0.,0.,pose.bob*units));
+    pelvis->setMatrix(matrix);
+    const auto h=osg::computeLocalToWorld(head->getParentalNodePaths().front()).getTrans();
+    const auto f=osg::computeLocalToWorld(foot->getParentalNodePaths().front()).getTrans();
+    require(std::abs(h.z()-f.z())/units<.02,"Corpse did not become horizontal");
+    require(std::abs(h.y()-f.y())/units>1.2,"Corpse length was lost");
+    near(h.z()/units,lc::actor::Collapse::restingHeight,"corpse pelvis height");
+    pelvis->setMatrix(rest);
+}
+
 // Validate held geometry attaches under the same actual loaded right-hand
 // transform used by the runtime, follows the gesture, and can be removed.
 void heldWeapon(osg::Node& root,const fs::path& model)
@@ -387,6 +412,7 @@ int main(int argc,char** argv)
         actor(*load(root/"actors"/"survivor-first.dae"),true);
         for(const auto* name: {"infected-wanderer.dae","infected-alert.dae","infected-heavy.dae"})
             actor(*load(root/"actors"/name),false);
+        corpsePose(*load(root/"actors"/"infected-wanderer.dae"));
         heldWeapon(*load(root/"actors"/"survivor-first.dae"),root/"art"/"knife-held.dae");
         heldWeapon(*load(root/"actors"/"survivor.dae"),root/"art"/"axe-held.dae");
         // Alternate small and large XML files to exercise the same DOM

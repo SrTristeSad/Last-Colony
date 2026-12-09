@@ -27,6 +27,40 @@ namespace lc::actor
         double bob{}; // metres, visual only
     };
 
+    // Visual-only collapse. Native health, death, collision and inventory
+    // remain authoritative; there is no replacement corpse object.
+    class Collapse
+    {
+        double mProgress{};
+    public:
+        static constexpr double duration=.8;
+        static constexpr double standingHeight=.94;
+        static constexpr double restingHeight=.24;
+        void reset() { mProgress=0.; }
+        bool finished() const { return mProgress>=1.; }
+        double progress() const { return mProgress; }
+        void advance(double seconds,bool alreadyFinished=false)
+        {
+            if(alreadyFinished) mProgress=1.;
+            else if(std::isfinite(seconds)&&seconds>0.)
+                mProgress=std::min(1.,mProgress+seconds/duration);
+        }
+        Pose apply(Pose standing) const
+        {
+            const double t=mProgress*mProgress*(3.-2.*mProgress);
+            for(auto& angle:standing.pitch) angle*=1.-t;
+            // Backward fall around the existing pelvis pivot, lowered
+            // continuously so the final rigid body lies above the floor.
+            standing.pitch[Pelvis]=1.5707963267948966*t;
+            standing.pitch[LeftArm]-=.16*t;
+            standing.pitch[RightArm]+=.20*t;
+            standing.pitch[LeftElbow]+=.12*t;
+            standing.pitch[RightElbow]+=.18*t;
+            standing.bob=standing.bob*(1.-t)+(restingHeight-standingHeight)*t;
+            return standing;
+        }
+    };
+
     // Upper-body one-shot gestures layered over locomotion. No root motion.
     class Gesture
     {

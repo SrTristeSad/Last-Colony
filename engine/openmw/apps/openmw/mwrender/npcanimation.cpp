@@ -34,6 +34,7 @@
 #include "../mwworld/inventorystore.hpp"
 
 #include "../mwmechanics/actorutil.hpp"
+#include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/npcstats.hpp"
 #include "../mwmechanics/weapontype.hpp"
 
@@ -465,6 +466,7 @@ namespace MWRender
         mLcJoints = {};
         mLcGait.reset();
         mLcGesture.reset();
+        mLcCollapse.reset();
         mLcHasPosition = false;
         clearAnimSources();
         for (size_t i = 0; i < ESM::PRT_Count; i++)
@@ -828,6 +830,14 @@ namespace MWRender
             mLcGesture.start(name);
     }
 
+    bool NpcAnimation::isLastColonyCollapsePlaying() const
+    {
+        return mNpc->mRace == ESM::RefId::stringRefId("lc_human")
+            && lc::actor::infectedModel(mNpc->mId)
+            && mPtr.getClass().getCreatureStats(mPtr).isDead()
+            && !mLcCollapse.finished();
+    }
+
     void NpcAnimation::updateLcGait(float seconds)
     {
         double travelled = 0.;
@@ -846,8 +856,21 @@ namespace MWRender
             mLcHasPosition = false;
 
         const bool first = mViewMode == VM_FirstPerson;
-        mLcGesture.advance(seconds);
-        const auto p = mLcGesture.apply(mLcGait.advance(travelled, seconds, first), first);
+        const auto& stats = mPtr.getClass().getCreatureStats(mPtr);
+        const bool collapsed = !first && lc::actor::infectedModel(mNpc->mId) && stats.isDead();
+        auto p = mLcGait.advance(collapsed ? 0. : travelled, seconds, first);
+        if (collapsed)
+        {
+            mLcGesture.reset();
+            mLcCollapse.advance(seconds,stats.isDeathAnimationFinished());
+            p=mLcCollapse.apply(p);
+        }
+        else
+        {
+            mLcCollapse.reset();
+            mLcGesture.advance(seconds);
+            p=mLcGesture.apply(p,first);
+        }
         for (std::size_t i = 0; i < mLcJoints.size(); ++i)
         {
             auto& joint = mLcJoints[i];
@@ -1327,6 +1350,7 @@ namespace MWRender
         mLcHasPosition = false;
         mLcGait.reset();
         mLcGesture.reset();
+        mLcCollapse.reset();
         clearLcWeapon();
         Animation::updatePtr(updated);
         mHeadAnimationTime->updatePtr(updated);

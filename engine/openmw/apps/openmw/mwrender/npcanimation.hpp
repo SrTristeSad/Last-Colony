@@ -91,6 +91,7 @@ namespace MWRender
         std::array<LcJoint, lc::actor::Count> mLcJoints{};
         lc::actor::Gait mLcGait;
         lc::actor::Gesture mLcGesture;
+        lc::actor::Collapse mLcCollapse;
         osg::ref_ptr<osg::Node> mLcHeldWeapon;
         std::string mLcHeldPath;
         void clearLcWeapon();
@@ -154,6 +155,7 @@ namespace MWRender
 
         osg::Vec3f runAnimation(float timepassed) override;
         void playLastColonyGesture(std::string_view name) override;
+        bool isLastColonyCollapsePlaying() const override;
 
         /// A relative factor (0-1) that decides if and how much the skeleton should be pitched
         /// to indicate the facing orientation of the character.
