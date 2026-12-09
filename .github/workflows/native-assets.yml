@@ -9,6 +9,7 @@ on:
       - 'engine/openmw/apps/openmw/mwrender/lastcolonygait.hpp'
       - 'tools/generate-*.py'
       - 'tools/import-3dworld.py'
+      - 'tools/export-collision-fixture.py'
       - '.github/workflows/native-assets.yml'
 permissions:
   contents: read
@@ -25,9 +26,10 @@ jobs:
       - name: Generate original startup assets and compile independent probe
         run: |
           python3 tools/generate-startup.py
+          python3 tools/export-collision-fixture.py build/startup/data/lastcolony-startup.omwgame build/startup/data/lastcolony-statics.lcs
           cmake -S native/assets -B build/asset-probe
           cmake --build build/asset-probe --parallel 2
-      - name: Read COLLADA streams and check native metric collision bounds
+      - name: Validate meshes, placed collision shapes and house clearance
         shell: bash
         run: |
           set -o pipefail

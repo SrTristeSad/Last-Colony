@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tools/generate-*.py', 'tools/import-3dworld.py', 'tools/launch-startup.py', 'tests/test_*.py', '.github/workflows/content-3d.yml']
+    paths: ['tools/generate-*.py', 'tools/import-3dworld.py', 'tools/export-collision-fixture.py', 'tools/launch-startup.py', 'tests/test_*.py', '.github/workflows/content-3d.yml']
 permissions:
   contents: read
 jobs:

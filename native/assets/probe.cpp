@@ -9,6 +9,8 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <memory>
+#include <vector>
 #include <stdexcept>
 #include <string>
 
@@ -192,6 +194,130 @@ void actor(osg::Node& root,bool first)
     std::cout<<(first?"First":"Third")<<"-person model: named joints, camera and pivot motion OK\n";
 }
 
+// Build a real Bullet collision world from actual TES3 static placements.
+// The independent fixture exporter rejects unsupported rotations and refs.
+class CollisionScene
+{
+    struct Static
+    {
+        std::string id;
+        Triangles triangles;
+        std::unique_ptr<btBvhTriangleMeshShape> shape;
+        btCollisionObject object;
+    };
+    // Keep shapes and triangle buffers alive until after the world is gone.
+    std::vector<std::unique_ptr<Static>> mStatics;
+    btDefaultCollisionConfiguration mConfig;
+    btCollisionDispatcher mDispatcher{&mConfig};
+    btDbvtBroadphase mBroadphase;
+    btCollisionWorld mWorld{&mDispatcher,&mBroadphase,&mConfig};
+
+    static btVector3 metric(double x,double y,double z)
+    {
+        return {btScalar(x*units),btScalar(y*units),btScalar(z*units)};
+    }
+    static btTransform transform(const btVector3& p)
+    {
+        btTransform t;
+        t.setIdentity();
+        t.setOrigin(p);
+        return t;
+    }
+
+public:
+    ~CollisionScene()
+    {
+        for(auto& s:mStatics) mWorld.removeCollisionObject(&s->object);
+    }
+
+    void read(const fs::path& data)
+    {
+        std::ifstream in(data/"lastcolony-statics.lcs");
+        std::string magic;
+        int version{};
+        std::size_t count{};
+        require(bool(in>>magic>>version>>count)&&magic=="LCSTATIC"&&version==1
+                &&count>0&&count<10000,"Invalid static placement manifest");
+        mStatics.reserve(count);
+        for(std::size_t i=0;i<count;++i)
+        {
+            std::string id,path;
+            double x{},y{},z{};
+            require(bool(in>>id>>path>>x>>y>>z),"Truncated static placement");
+            require(std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z),"Nonfinite placement");
+            auto s=std::make_unique<Static>();
+            s->id=id;
+            auto node=load(data/"meshes"/path);
+            node->accept(s->triangles);
+            require(s->triangles.mesh.getNumTriangles()>0,"Empty static: "+id);
+            s->shape=std::make_unique<btBvhTriangleMeshShape>(&s->triangles.mesh,true);
+            s->object.setCollisionShape(s->shape.get());
+            s->object.setWorldTransform(transform(btVector3(btScalar(x),btScalar(y),btScalar(z))));
+            s->object.setCollisionFlags(btCollisionObject::CF_STATIC_OBJECT);
+            s->object.setUserPointer(&s->id);
+            mStatics.push_back(std::move(s));
+            mWorld.addCollisionObject(&mStatics.back()->object);
+        }
+        std::string extra;
+        require(!(in>>extra),"Trailing static placement data");
+        std::cout<<"Collision world: "<<count<<" placed statics\n";
+    }
+
+    void surface(double x,double y,double from,double to,double expected,const std::string& id)
+    {
+        const auto a=metric(x,y,from);
+        const auto b=metric(x,y,to);
+        btCollisionWorld::ClosestRayResultCallback hit(a,b);
+        mWorld.rayTest(a,b,hit);
+        require(hit.hasHit(),"Missing surface: "+id);
+        auto* actual=static_cast<const std::string*>(hit.m_collisionObject->getUserPointer());
+        require(actual&&*actual==id,"Unexpected ray hit for "+id+": "+(actual?*actual:"unknown"));
+        near(hit.m_hitPointWorld.z()/units,expected,id+" surface Z");
+        std::cout<<"Surface OK: "<<id<<"\n";
+    }
+
+    void passage(double x1,double y1,double x2,double y2,bool blocked,const std::string& label)
+    {
+        // Radius and total height match the original survivor collider.
+        // Feet are held 0.12m above datum to isolate horizontal clearance
+        // from ground contact/step handling, which needs the real engine.
+        btCapsuleShapeZ capsule(btScalar(.32*units),btScalar(1.16*units));
+        const auto a=metric(x1,y1,1.02);
+        const auto b=metric(x2,y2,1.02);
+        btCollisionWorld::ClosestConvexResultCallback hit(a,b);
+        mWorld.convexSweepTest(&capsule,transform(a),transform(b),hit);
+        if(hit.hasHit()!=blocked)
+        {
+            const auto* id=hit.hasHit()
+                ?static_cast<const std::string*>(hit.m_hitCollisionObject->getUserPointer()):nullptr;
+            throw std::runtime_error(label+": "+(id?"unexpected obstacle "+*id:"missing obstacle"));
+        }
+        std::cout<<"Capsule "<<(blocked?"blocked":"clear")<<": "<<label<<"\n";
+    }
+};
+
+void neighborhood(const fs::path& data)
+{
+    CollisionScene scene;
+    scene.read(data);
+    scene.surface(18,2,1,-1,0,"lc_d_road_0_0_0");
+    scene.surface(18,5,1,-1,.04,"lc_demo_walk_south_inner");
+    for(const auto& house:std::array<std::pair<std::string,double>,2>{{{"house_a",14},{"house_b",34}}})
+    {
+        const auto& label=house.first;
+        const auto x=house.second;
+        const auto prefix="lc_demo_"+label+"_";
+        scene.surface(x+3.95,12.5,.5,-.5,.05,prefix+"floor");
+        scene.surface(x+1.7,14.6,1.8,0,.83,prefix+"table_top");
+        scene.passage(x+3.95,8,x+3.95,12.5,false,label+" open doorway");
+        scene.passage(x+.42,8,x+.42,12.5,true,label+" solid wall");
+        scene.passage(x+1.55,8,x+1.55,12.5,true,label+" window sill");
+        scene.passage(x+3.6,14.1,x+5.6,14.1,true,label+" interior partition");
+    }
+    scene.passage(18,-5,18,8,false,"road and sidewalks");
+    std::cout<<"Neighborhood collision and clearance checks passed\n";
+}
+
 int main(int argc,char** argv)
 {
     if(argc!=2)
@@ -236,6 +362,7 @@ int main(int argc,char** argv)
             require(load(root/"donor"/"lc_d_floor_0_0_0.dae").valid(),"Repeated floor read failed");
         }
         std::cout<<"Repeated COLLADA stream loading OK\n";
+        neighborhood(fs::path(argv[1]));
         std::cout<<"Native asset probe passed: "<<count<<" meshes\n";
         return 0;
     }

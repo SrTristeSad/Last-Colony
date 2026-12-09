@@ -159,6 +159,31 @@ class StartupTests(unittest.TestCase):
                                 for e in graph["edges"]))
             self.assertTrue(all(e["id"].startswith("lc_d_road_") for e in graph["edges"]))
 
+    def test_collision_manifest(self):
+        spec=importlib.util.spec_from_file_location("manifest",ROOT/"tools/export-collision-fixture.py")
+        manifest=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(manifest)
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)
+            startup.generate(out)
+            master=out/startup.GAME
+            rows=list(manifest.placements(master))
+            self.assertEqual(len(rows),9+len(startup.traffic.original_neighborhood()))
+            expected={name:pos for name,mesh,pos,color in startup.traffic.original_neighborhood()}
+            for name,model,pos in rows:
+                self.assertTrue((out/"meshes"/model).is_file())
+                if name in expected:
+                    for actual,want in zip(pos,expected[name]):
+                        self.assertAlmostEqual(actual/startup.preview.UNITS_PER_METRE,want,places=5)
+            target=out/"lastcolony-statics.lcs"
+            self.assertEqual(manifest.export(master,target),len(rows))
+            self.assertEqual(target.read_text().splitlines()[0],f"LCSTATIC 1 {len(rows)}")
+            self.assertEqual(len(target.read_text().splitlines()),len(rows)+1)
+            bad=out/"truncated.omwgame"
+            bad.write_bytes(master.read_bytes()[:-1])
+            with self.assertRaises(ValueError):
+                list(manifest.placements(bad))
+
     def test_ellipsoid_smooth_normals(self):
         center=(.2,-.1,.3)
         radii=(.1,.2,.3)
