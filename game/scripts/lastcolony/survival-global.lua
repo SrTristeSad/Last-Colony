@@ -6,9 +6,9 @@ local catalog=require('scripts.lastcolony.survival-catalog')
 -- Native inventory Use action (drag item onto character). Ground activation
 -- remains normal pickup. Clothing remains normal native equip/unequip.
 I.ItemUsage.addHandlerForType(types.Miscellaneous,function(item,actor)
-    local data=catalog.food[item.recordId]
+    local data=catalog.food[item.recordId] or catalog.treatment[item.recordId]
     if not data then return end
-    if actor.type~=types.Player or item.parentContainer~=actor or item.count<1 then
+    if actor.type~=types.Player or item.parentContainer~=actor or item.count<1 or types.Actor.isDead(actor) then
         return false
     end
     item:remove(1)

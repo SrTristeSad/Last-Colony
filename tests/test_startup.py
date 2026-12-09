@@ -65,7 +65,7 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(counts[b"MGEF"],143)
             self.assertEqual(counts[b"NPC_"],3)
             self.assertEqual(counts[b"CELL"],1)
-            self.assertEqual(counts[b"MISC"],7)
+            self.assertEqual(counts[b"MISC"],10)
             self.assertEqual(counts[b"CLOT"],3)
             self.assertEqual(counts[b"WEAP"],3)
             self.assertEqual(counts[b"ACTI"],1)

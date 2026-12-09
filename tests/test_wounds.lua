@@ -1,0 +1,23 @@
+package.path='game/?.lua;'..package.path
+local w=require('scripts.lastcolony.wounds')
+local s=w.new()
+assert(w.advance(s,3600)==0)
+w.bite(s)
+assert(s.bleeding==25 and s.infection==12)
+assert(w.advance(s,3600)>0 and s.infection>12 and s.bleeding<25)
+local infection=s.infection
+assert(w.treat(s,'lc_bandage')==0 and s.bleeding==0 and s.infection==infection)
+w.bite(s);w.bite(s)
+assert(w.treat(s,'lc_inhibitor')==0)
+local suppressed=s.infection
+assert(s.suppression==7200)
+w.advance(s,3600)
+assert(s.infection==suppressed and s.suppression==3600)
+w.advance(s,7200)
+assert(s.infection>suppressed and s.suppression==0)
+assert(w.treat(s,'lc_medkit')==20 and s.bleeding==0)
+local saved=w.new(s)
+assert(saved.infection==s.infection and saved.bleeding==0)
+assert(w.new({bleeding=999,infection=0/0}).bleeding==100)
+assert(w.treat(s,'lc_scrap')==nil)
+print('Fictional injury, bleeding, infection and treatment rules passed')

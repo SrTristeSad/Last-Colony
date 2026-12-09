@@ -80,21 +80,6 @@ local function onFrame()
     end
 end
 
-local function bitten(data)
-    local obj=self.object
-    if type(data)~='table' or not data.attacker or types.Actor.isDead(obj) then return end
-    local a=data.attacker
-    if not a:isValid() or not rules.infected(a.recordId) or types.Actor.isDead(a)
-        or not obj.cell or obj.cell.name~='LC Donor Geometry' or a.cell~=obj.cell
-        or not rules.validRange(a.position,obj.position,rules.bite.range) then return end
-    local eye=util.vector3(0,0,1.4*rules.units)
-    if nearby.castRay(a.position+eye,obj.position+eye,
-        {ignore=a,collisionType=nearby.COLLISION_TYPE.World+nearby.COLLISION_TYPE.Door+
-            nearby.COLLISION_TYPE.HeightMap}).hit then return end
-    local health=types.Actor.stats.dynamic.health(self)
-    health.current=rules.afterHit(health.current,rules.bite.damage)
-    ui.showMessage('Infected hit you.')
-end
 local function showAmmo(data)
     local w=types.Actor.getEquipment(self.object,types.Actor.EQUIPMENT_SLOT.CarriedRight)
     if not w or w.recordId~='lc_pistol' then return end
@@ -123,4 +108,4 @@ end
 return {engineHandlers={onFrame=onFrame,onLoad=function()
     held=false; previous=nil; pending=nil; reloadHeld=false; override(false)
     if ammoWidget then ammoWidget:destroy(); ammoWidget=nil end
-end},eventHandlers={LastColonyBite=bitten,LastColonyAmmo=showAmmo,LastColonyGunFeedback=gunFeedback}}
+end},eventHandlers={LastColonyAmmo=showAmmo,LastColonyGunFeedback=gunFeedback}}

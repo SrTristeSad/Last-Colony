@@ -7,6 +7,7 @@ on:
       - 'game/**'
       - 'tests/test_survival.lua'
       - 'tests/test_repair.lua'
+      - 'tests/test_wounds.lua'
       - '.github/workflows/survival.yml'
 permissions:
   contents: read
@@ -24,3 +25,4 @@ jobs:
           luajit -b game/scripts/lastcolony/survival-player.lua /tmp/lc-survival.luac
           luajit tests/test_survival.lua
           luajit tests/test_repair.lua
+          luajit tests/test_wounds.lua

@@ -38,7 +38,7 @@ assert(s.status(0)==1 and s.status(1000)==6)
 -- Mock only the exact native ItemUsage adapter; never pretend engine ran.
 local handler
 local playerType,miscType={},{}
-package.loaded['openmw.types']={Player=playerType,Miscellaneous=miscType}
+package.loaded['openmw.types']={Player=playerType,Miscellaneous=miscType,Actor={isDead=function(a) return a.dead or false end}}
 package.loaded['openmw.interfaces']={ItemUsage={addHandlerForType=function(t,f)
     assert(t==miscType);handler=f
 end}}
@@ -52,4 +52,10 @@ assert(actor.event[1]=='LastColonyConsume' and actor.event[2].id=='lc_water_bott
 item.parentContainer={}
 assert(handler(item,actor)==false and item.count==1)
 assert(handler({recordId='lc_scrap'},actor)==nil)
+local bandage={recordId='lc_bandage',parentContainer=actor,count=1,remove=item.remove}
+assert(handler(bandage,actor)==false and bandage.count==0)
+assert(actor.event[2].id=='lc_bandage')
+local medkit={recordId='lc_medkit',parentContainer=actor,count=1,remove=item.remove}
+actor.dead=true
+assert(handler(medkit,actor)==false and medkit.count==1)
 print('Survival module and native inventory adapter tests passed')
