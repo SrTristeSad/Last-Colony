@@ -1,0 +1,39 @@
+name: Native 3D asset checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'native/assets/**'
+      - 'tools/generate-*.py'
+      - 'tools/import-3dworld.py'
+      - '.github/workflows/native-assets.yml'
+permissions:
+  contents: read
+jobs:
+  assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OSG and Bullet from Ubuntu
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libopenscenegraph-dev libcollada-dom-dev libbullet-dev
+      - name: Generate original startup assets and compile independent probe
+        run: |
+          python3 tools/generate-startup.py
+          cmake -S native/assets -B build/asset-probe
+          cmake --build build/asset-probe --parallel 2
+      - name: Read COLLADA streams and check native metric collision bounds
+        shell: bash
+        run: |
+          set -o pipefail
+          build/asset-probe/lc_asset_probe build/startup/data 2>&1 | tee build/asset-probe/report.txt
+      - name: Upload diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: last-colony-native-asset-report
+          path: build/asset-probe/report.txt
+          if-no-files-found: warn

@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Independent asset diagnostic using the same OSG DAE stream reader and
+// Bullet triangle extraction approach as OpenMW's BulletShapeManager.
+// It deliberately does not launch or replace the OpenMW engine.
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <stdexcept>
+#include <string>
+
+#include <osg/Drawable>
+#include <osg/Group>
+#include <osg/MatrixTransform>
+#include <osg/NodeVisitor>
+#include <osg/Transform>
+#include <osg/TriangleFunctor>
+#include <osgDB/Options>
+#include <osgDB/Registry>
+#include <btBulletCollisionCommon.h>
+
+namespace fs=std::filesystem;
+constexpr double units=69.99125109;
+void require(bool value,const std::string& message)
+{
+    if(!value) throw std::runtime_error(message);
+}
+void near(double value,double expected,const std::string& label)
+{
+    if(!std::isfinite(value)||std::abs(value-expected)>.015)
+        throw std::runtime_error(label+": expected "+std::to_string(expected)+
+                                 "m, got "+std::to_string(value)+"m");
+}
+
+osg::ref_ptr<osg::Node> load(const fs::path& file)
+{
+    auto* reader=osgDB::Registry::instance()->getReaderWriterForExtension("dae");
+    require(reader!=nullptr,"OSG COLLADA plugin not installed");
+    std::ifstream stream(file,std::ios::binary);
+    require(bool(stream),"Cannot read "+file.string());
+    osg::ref_ptr<osgDB::Options> options=new osgDB::Options;
+    options->setOptionString("daeUseSequencedTextureUnits");
+    auto result=reader->readNode(stream,options.get());
+    require(result.success(),"DAE stream reader rejected "+file.string()+": "+result.message());
+    osg::ref_ptr<osg::Node> root=result.getNode();
+    require(root.valid(),"No scene node for "+file.string());
+    return root;
+}
+
+// Collect named nodes as well as named MatrixTransforms, not just XML ids.
+struct Names : osg::NodeVisitor
+{
+    std::map<std::string,osg::Node*> nodes;
+    std::map<std::string,osg::MatrixTransform*> joints;
+    Names():NodeVisitor(TRAVERSE_ALL_CHILDREN) {}
+    void remember(osg::Node& n)
+    {
+        if(!n.getName().empty()) nodes.emplace(n.getName(),&n);
+        traverse(n);
+    }
+    void apply(osg::Node& n) override { remember(n); }
+    void apply(osg::Group& n) override { remember(n); }
+    void apply(osg::MatrixTransform& n) override
+    {
+        joints.emplace(n.getName(),&n);
+        remember(n);
+    }
+    osg::MatrixTransform* joint(std::string name) const
+    {
+        auto it=joints.find(name);
+        if(it==joints.end())
+        {
+            std::replace(name.begin(),name.end(),' ','_');
+            it=joints.find(name);
+        }
+        return it==joints.end()?nullptr:it->second;
+    }
+};
+
+struct TriangleSink
+{
+    btTriangleMesh* mesh{};
+    osg::Matrixf transform;
+    static btVector3 bt(const osg::Vec3& p) { return {p.x(),p.y(),p.z()}; }
+    void operator()(const osg::Vec3& a,const osg::Vec3& b,const osg::Vec3& c,bool=false)
+    {
+        mesh->addTriangle(bt(transform.preMult(a)),bt(transform.preMult(b)),
+                          bt(transform.preMult(c)));
+    }
+};
+
+struct Triangles : osg::NodeVisitor
+{
+    btTriangleMesh mesh;
+    Triangles():NodeVisitor(TRAVERSE_ALL_CHILDREN)
+    {
+        setTraversalMask(0xffffffff);
+        setNodeMaskOverride(0xffffffff);
+    }
+    void apply(osg::Drawable& drawable) override
+    {
+        osg::TriangleFunctor<TriangleSink> sink;
+        sink.mesh=&mesh;
+        sink.transform=osg::computeLocalToWorld(getNodePath());
+        drawable.accept(sink);
+    }
+};
+
+void bounds(osg::Node& node,const std::array<double,3>& low,
+            const std::array<double,3>& high,const std::string& label)
+{
+    Triangles triangles;
+    node.accept(triangles);
+    require(triangles.mesh.getNumTriangles()>0,label+": no collision triangles");
+    btBvhTriangleMeshShape shape(&triangles.mesh,true);
+    const auto a=shape.getLocalAabbMin();
+    const auto b=shape.getLocalAabbMax();
+    for(int i=0;i<3;++i)
+    {
+        near(a[i]/units,low[i],label+" minimum "+std::to_string(i));
+        near(b[i]/units,high[i],label+" maximum "+std::to_string(i));
+    }
+    std::cout<<label<<": "<<triangles.mesh.getNumTriangles()<<" triangles, metric bounds OK\n";
+}
+
+void actor(osg::Node& root,bool first)
+{
+    Names names;
+    root.accept(names);
+    const std::array<std::string,6> upper={"Bip01","Bip01 Spine","Bip01 L UpperArm",
+        "Bip01 R UpperArm","Bip01 L Forearm","Bip01 R Forearm"};
+    const std::array<std::string,6> lower={"Bip01 L Thigh","Bip01 R Thigh",
+        "Bip01 L Calf","Bip01 R Calf","Bip01 L Foot","Bip01 R Foot"};
+    for(const auto& name:upper) require(names.joint(name)!=nullptr,"Missing movable joint: "+name);
+    for(const auto& name:lower)
+        require((names.joint(name)!=nullptr)==!first,"Unexpected leg joint: "+name);
+    auto* camera=names.joint("Camera");
+    require(camera!=nullptr,"Missing camera transform");
+    const auto paths=camera->getParentalNodePaths();
+    require(!paths.empty(),"Camera has no scene path");
+    const auto position=osg::computeLocalToWorld(paths.front()).getTrans();
+    near(position.x()/units,0,"camera X");
+    near(position.y()/units,.035,"camera Y");
+    near(position.z()/units,1.675,"camera Z");
+    const auto collision=names.nodes.find("Collision");
+    if(first)
+        require(collision==names.nodes.end(),"Unexpected first-person collision node");
+    else
+    {
+        require(collision!=names.nodes.end(),"Missing Collision node");
+        // OpenMW extracts triangles starting at this subtree even when hidden.
+        collision->second->setNodeMask(0);
+        bounds(*collision->second,{-.32,-.32,0},{.32,.32,1.8},"actor collider");
+    }
+    std::cout<<(first?"First":"Third")<<"-person model: named joints and camera OK\n";
+}
+
+int main(int argc,char** argv)
+{
+    if(argc!=2)
+    {
+        std::cerr<<"Usage: lc_asset_probe generated-data-directory\n";
+        return 2;
+    }
+    try
+    {
+        const fs::path root=fs::path(argv[1])/"meshes"/"lastcolony";
+        std::size_t count=0;
+        for(const auto& e:fs::recursive_directory_iterator(root))
+        {
+            if(!e.is_regular_file()||e.path().extension()!=".dae") continue;
+            auto node=load(e.path());
+            Triangles triangles;
+            node->accept(triangles);
+            require(triangles.mesh.getNumTriangles()>0,"Empty mesh: "+e.path().string());
+            ++count;
+            std::cout<<"Loaded "<<e.path().filename().string()<<": "
+                     <<triangles.mesh.getNumTriangles()<<" triangles\n";
+        }
+        require(count>=16,"Expected startup assets");
+        auto road=load(root/"donor"/"lc_d_road_0_0_0.dae");
+        bounds(*road,{0,0,-.12},{52,8,0},"road");
+        auto ground=load(root/"donor"/"lc_d_floor_0_0_0.dae");
+        bounds(*ground,{0,0,0},{84,84,.23},"ground");
+        actor(*load(root/"actors"/"survivor.dae"),false);
+        actor(*load(root/"actors"/"survivor-first.dae"),true);
+        std::cout<<"Native asset probe passed: "<<count<<" meshes\n";
+        return 0;
+    }
+    catch(const std::exception& e)
+    {
+        std::cerr<<"Native asset probe failed: "<<e.what()<<"\n";
+        return 1;
+    }
+}
