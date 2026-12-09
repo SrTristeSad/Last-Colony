@@ -1,0 +1,32 @@
+name: Import pinned 3D sources
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/vendor-sources.sh'
+      - '.github/workflows/vendor-sources.yml'
+permissions:
+  contents: write
+concurrency:
+  group: last-colony-source-import
+  cancel-in-progress: false
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - name: Import source snapshots
+        run: |
+          if test -f engine/openmw/CMakeLists.txt && test -f vendor/3DWorld/src/city_gen.cpp && test -f vendor/OpenRW/rwengine/src/ai/TrafficDirector.cpp; then
+            echo "Source snapshots already present."
+            exit 0
+          fi
+          bash tools/vendor-sources.sh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Vendor OpenMW and selected donor source snapshots"
+          git push origin HEAD:main

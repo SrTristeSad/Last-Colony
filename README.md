@@ -1,33 +1,27 @@
 # Last Colony — migração 3D
 
-RPG de sobrevivência e simulação urbana em C++ e Lua. A nova base é OpenMW, com geração de cidades/casas adaptada de 3DWorld e trânsito/veículos adaptados de OpenRW. O jogo não utilizará mapas nem arquivos comerciais de Morrowind ou GTA III.
+RPG de sobrevivência e simulação urbana em C++ e Lua. OpenMW é o único motor de execução. O código de referência do 3DWorld fornece geração procedural de cidades/casas; OpenRW fornece trânsito e veículos. Nenhum mapa ou asset comercial de Morrowind ou GTA III será usado.
 
-## Obter o código
-
+## Código-fonte
 ```sh
 git clone https://github.com/SrTristeSad/Last-Colony.git
 cd Last-Colony
-git submodule update --init --recursive engine/openmw
 ```
+A importação de fontes fixadas é feita pelo workflow [Import pinned 3D sources](https://github.com/SrTristeSad/Last-Colony/actions/workflows/vendor-sources.yml). Após sua conclusão, engine/openmw contém uma cópia direta do motor, e vendor/ contém fontes selecionadas dos doadores. Se ainda não importadas, execute `git submodule update --init --recursive engine/openmw` para compilar a referência do OpenMW, ou rode `bash tools/vendor-sources.sh` em um checkout limpo com submódulos não inicializados para preparar a importação local.
 
-Para estudar os sistemas doadores:
-```sh
-git submodule update --init --recursive upstream/3DWorld upstream/openrw
-```
+Os submódulos upstream/ permanecem como referências opcionais. Modelos, texturas, sons e binários dos doadores não são importados automaticamente. As cópias dos doadores não são motores integrados nem projetos completos para compilação.
 
 ## Compilar a base
-Instale Python 3, CMake 3.28+ e compilador C++20. Instale também as dependências do OpenMW conforme o [guia oficial](https://wiki.openmw.org/index.php?title=Development_Environment_Setup), incluindo as necessárias ao editor OpenMW-CS.
+Instale Python 3, CMake 3.28+, compilador C++20 e as dependências do [OpenMW](https://wiki.openmw.org/index.php?title=Development_Environment_Setup).
 
 ```sh
 python tools/build-openmw.py --jobs 2
 ```
 
-O script configura OpenMW como projeto CMake independente, sem compilar os outros motores. Este comando compila a base e o editor, não um Last Colony 3D jogável. O conteúdo independente e os adaptadores ainda precisam ser implementados.
+O script compila a base e o editor OpenMW-CS, não um Last Colony jogável. O conteúdo independente e os adaptadores ainda precisam ser implementados.
 
-## Estado
-- Fontes fixadas via submódulos Git.
-- Arquitetura e marcos em [docs/3d-migration.md](docs/3d-migration.md).
-- Protótipo original 2.5D v0.0.5 preservado na [branch legacy-2d](https://github.com/SrTristeSad/Last-Colony/tree/legacy-2d); seu README original permanece nessa branch.
-- A compilação completa e a execução gráfica ainda não foram verificadas.
+- [Arquitetura da migração](docs/3d-migration.md).
+- [Protótipo 2.5D preservado](https://github.com/SrTristeSad/Last-Colony/tree/legacy-2d).
+- [Procedência das fontes](docs/source-import.md).
 
-Licenças e avisos dos projetos externos devem ser preservados; assets comerciais não são distribuídos.
+Compilação e execução gráfica ainda não verificadas.
