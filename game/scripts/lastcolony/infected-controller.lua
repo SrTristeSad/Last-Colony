@@ -5,11 +5,13 @@ local nearby = require('openmw.nearby')
 local util = require('openmw.util')
 local I = require('openmw.interfaces')
 local brain = require('scripts.lastcolony.infected-brain')
+local melee = require('scripts.lastcolony.melee')
 
 local units=69.99125109
 local interval=.25
 local elapsed=0
 local state=brain.new()
+local bite=melee.newBite()
 
 local function metres(p)
     return {x=p.x/units,y=p.y/units,z=p.z/units}
@@ -46,6 +48,11 @@ local function onUpdate(dt)
             obs.visible=not hit.hit
         end
     end
+    local canBite=obs.alive and obs.visible and player~=nil
+        and melee.validRange(obj.position,player.position,melee.bite.range)
+    if melee.stepBite(bite,step,canBite) then
+        player:sendEvent('LastColonyBite',{attacker=obj})
+    end
     local action=brain.step(state,obs,step)
     if action and action.kind=='stop' then
         I.AI.removePackages('Travel')
@@ -61,7 +68,22 @@ end
 
 -- Forget stale observations when a saved game is loaded, even if native
 -- AI packages are restored. The next update removes or retargets Travel.
+local function hit(data)
+    local obj=self.object
+    if not melee.infected(obj.recordId) or types.Actor.isDead(obj) or type(data)~='table' then return end
+    local attacker=data.attacker
+    local profile=melee.weapons[data.weapon]
+    if not profile or not attacker or not attacker:isValid() or attacker.type~=types.Player
+        or types.Actor.isDead(attacker) or not obj.cell or obj.cell.name~='LC Donor Geometry'
+        or attacker.cell~=obj.cell or not melee.validRange(attacker.position,obj.position,profile.range+.45) then return end
+    local eye=util.vector3(0,0,1.4*units)
+    if nearby.castRay(attacker.position+eye,obj.position+eye,
+        {ignore=attacker,collisionType=nearby.COLLISION_TYPE.World+nearby.COLLISION_TYPE.Door+
+            nearby.COLLISION_TYPE.HeightMap}).hit then return end
+    local health=types.Actor.stats.dynamic.health(self)
+    health.current=melee.afterHit(health.current,profile.damage)
+end
 return {engineHandlers={
     onUpdate=onUpdate,
-    onLoad=function() state=brain.new(); elapsed=0 end,
-}}
+    onLoad=function() state=brain.new(); bite=melee.newBite(); elapsed=0 end,
+},eventHandlers={LastColonyMeleeHit=hit}}

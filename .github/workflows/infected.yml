@@ -6,6 +6,7 @@ on:
     paths:
       - 'game/**'
       - 'tests/test_infected.lua'
+      - 'tests/test_melee.lua'
       - '.github/workflows/infected.yml'
 permissions:
   contents: read
@@ -22,3 +23,5 @@ jobs:
         run: |
           luajit -b game/scripts/lastcolony/infected-controller.lua /tmp/lc-infected.luac
           luajit tests/test_infected.lua
+          luajit -b game/scripts/lastcolony/melee-player.lua /tmp/lc-melee.luac
+          luajit tests/test_melee.lua
