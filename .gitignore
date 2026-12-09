@@ -2,3 +2,5 @@
 assets/wildcamp/
 WildCamp*.zip
 wildcamp.zip
+/build/
+/tools/__pycache__/

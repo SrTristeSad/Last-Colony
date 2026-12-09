@@ -1,43 +1,33 @@
-# Last Colony — v0.0.5
+# Last Colony — migração 3D
 
-Protótipo independente de sobrevivência e gerenciamento isométrico, em Lua e LÖVE 11.x. Código original. Arte externa Wild Camp é opcional, instalada localmente sob a licença do autor.
+RPG de sobrevivência e simulação urbana em C++ e Lua. A nova base é OpenMW, com geração de cidades/casas adaptada de 3DWorld e trânsito/veículos adaptados de OpenRW. O jogo não utilizará mapas nem arquivos comerciais de Morrowind ou GTA III.
 
-## Executar
-Instale LÖVE 11.x (https://love2d.org/), clone o repositório e execute `love .` na raiz, ou arraste a pasta para o executável do LÖVE.
+## Obter o código
 
-## Instalar a arte HD (Wild Camp)
-1. Baixe gratuitamente **WildCamp_FREE.zip** na página oficial: https://dotplays.itch.io/wild-camp-hd-isometric-survival-tileset (opção gratuita).
-2. Abra Last Colony no LÖVE 11.x.
-3. Arraste o ZIP intacto para a janela do jogo. O indicador no topo deve mostrar "Arte HD: ativa". O ZIP é salvo na pasta local do jogo e recarregado nas próximas execuções.
-4. Alternativamente, extraia o ZIP dentro de `assets/wildcamp/` (subpastas são detectadas automaticamente).
+```sh
+git clone https://github.com/SrTristeSad/Last-Colony.git
+cd Last-Colony
+git submodule update --init --recursive engine/openmw
+```
 
-O pacote não está incluído neste repositório público. Licença: https://www.dotplays.com/game-assets/wild-camp/ . A versão gratuita não inclui todos os personagens, móveis ou ícones do projeto. O adaptador carrega terreno, recursos, decoração, bancada e ícones disponíveis; paredes e portas continuam com desenho próprio para respeitar a colisão nas bordas. Personagem com desenho em camadas, inimigos e móveis restantes ainda são provisórios. Sem pacote, o jogo usa terreno procedural texturizado e desenhos originais.
+Para estudar os sistemas doadores:
+```sh
+git submodule update --init --recursive upstream/3DWorld upstream/openrw
+```
 
-## Controles
-- WASD/setas: mover na tela.
-- E: coletar recurso próximo.
-- I/Tab: abrir ou fechar mochila e fabricação.
-- Clique: consumir item, equipar ferramenta ou fabricar receita.
-- B: modo de construção; 1–5: piso, parede, porta, baú e bancada; 6: desmontar; R: girar borda; clique: confirmar.
-- F: interagir com porta, baú ou bancada próximos. Clique nas pilhas para transferir entre baú e mochila.
-- Espaço: atacar o inimigo mais próximo dentro do alcance, com arma equipada ou punhos.
-- G: abrir saque de inimigo derrotado próximo; clique nos itens para retirar.
-- Rodinha: zoom.
-- Esc: fechar inventário ou sair.
-- R: reiniciar após morrer.
+## Compilar a base
+Instale Python 3, CMake 3.28+ e compilador C++20. Instale também as dependências do OpenMW conforme o [guia oficial](https://wiki.openmw.org/index.php?title=Development_Environment_Setup), incluindo as necessárias ao editor OpenMW-CS.
 
-## Versão atual
-Mapa isométrico, câmera, colisões, profundidade, coleta, 16 slots com pilhas, fabricação, machado e picareta equipáveis, fome, sede, saúde, alimentos e água. As ferramentas aumentam o rendimento dos recursos correspondentes. A sobrevivência continua enquanto a mochila está aberta. Terreno texturizado, renderização de sprites HD quando instalados e animação provisória.
+```sh
+python tools/build-openmw.py --jobs 2
+```
 
-## Estrutura
-- `data/`: catálogo de itens e receitas.
-- `src/`: mundo, jogador, inventário, sobrevivência, projeção, renderização e interface.
-- `tests/`: testes de lógica sem dependência do LÖVE.
+O script configura OpenMW como projeto CMake independente, sem compilar os outros motores. Este comando compila a base e o editor, não um Last Colony 3D jogável. O conteúdo independente e os adaptadores ainda precisam ser implementados.
 
-Execute `lua tests/test_core.lua` na raiz para testar a lógica básica.
+## Estado
+- Fontes fixadas via submódulos Git.
+- Arquitetura e marcos em [docs/3d-migration.md](docs/3d-migration.md).
+- Protótipo original 2.5D v0.0.5 preservado na [branch legacy-2d](https://github.com/SrTristeSad/Last-Colony/tree/legacy-2d); seu README original permanece nessa branch.
+- A compilação completa e a execução gráfica ainda não foram verificadas.
 
-Construção por células: pisos, paredes/portas nas bordas em duas orientações, baús de 12 slots e bancadas com receita de tábuas. Exige piso, distância e materiais; desmontar devolve metade dos custos (arredondada para baixo), e baús devem estar vazios. Execute também `lua tests/test_building.lua`.
-
-Combate: zumbis e lobos com detecção, perseguição, retorno e ataques por alcance; punhos, machado, picareta e lança. Paredes e portas fechadas bloqueiam ataques e movimento. Inimigos derrotados deixam saque; tecido permite fabricar bandagens. IA usa desvio local, não navegação global. Arte dos inimigos e balanceamento provisórios. Execute também `lua tests/test_combat.lua`.
-
-Salvamento, mapa mundial, gerenciamento de colonos, arte final e Android ficam para etapas posteriores. Coordenadas lógicas do mundo são independentes da projeção visual.
+Licenças e avisos dos projetos externos devem ser preservados; assets comerciais não são distribuídos.
